@@ -1,0 +1,6 @@
+.waf3-*/
+build/
+rtems_waf/
+.gitmodules/
+.lock-waf*
+waf
