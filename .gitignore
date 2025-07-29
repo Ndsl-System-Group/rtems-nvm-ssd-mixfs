@@ -4,3 +4,9 @@ rtems_waf/
 .gitmodules/
 .lock-waf*
 waf
+note/
+.vscode/
+.clang-format
+.clang-tidy
+waf_tools/
+compile_commands.json
