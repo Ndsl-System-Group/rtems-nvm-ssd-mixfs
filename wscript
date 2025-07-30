@@ -28,13 +28,13 @@ def configure(conf):
 def build(bld):
     rtems.build(bld)
 
+    minfs_sources = bld.path.ant_glob('src/mixfs/*.c')
+    mkfs_sources = bld.path.ant_glob('src/mixfs/mkfs_tools/*.c')
+
     bld(features = 'c cprogram',
         target = 'main.exe',
         cflags = '-g -O2',
-        source = ['src/main.c',
-                  'configure.c',
-                  'src/minfs/minifs_globals.c',
-                  'src/minfs/fs_init.c',
-                  'src/minfs/fs_mount.c',
-                  'src/minfs/fs_operations.c',
-                  'src/minfs/file_handlers.c',])
+        includes = [bld.path.find_dir('src').abspath()],
+        source = [  'configure.c',
+                    'src/main.c',
+                 ] + minfs_sources + mkfs_sources )

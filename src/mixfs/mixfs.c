@@ -1,0 +1,49 @@
+#include "mixfs.h"
+
+#include <errno.h>
+#include <stdio.h>
+
+MixFsInfo *g_mix_fs_info = NULL;
+
+// ****************************** Public API ******************************
+
+// TODO(): 加锁问题，把初始化做成静态函数，里面持有一个锁？
+// TODO(): 错误处理
+int InitMixFsInfo(MixFsInfo *this) {
+  if (this == NULL) {
+    g_mix_fs_info = calloc(1, sizeof(MixFsInfo));
+    if (g_mix_fs_info == NULL) {
+      printf("Failed to allocate memory for MixFsInfo.\n");
+      return -ENOMEM;
+    }
+  }
+
+  // TODO(): 使用物理地址初始化 accessor，然后访问超级块内容
+  // Accessor *accessor = NULL;
+  // InitAccessor(accessor, PHYCIAL_ADDRESS, PHYCIAL_ADDRESS_LENGTH);
+  // g_mix_fs_info->super_block = read_nvm(0, BLOCK_SIZE);
+  // g_mix_fs_info->nvm_accessor = accessor;
+
+  // g_mix_fs_info->device_id = 0;
+
+  // TODO(): SSD 块管理器：利用 SIT 即可
+  // SsdBlockManager ssd_block_manager = NULL;
+  // InitBlockManager(ssd_block_manager,
+  // g_mix_fs_info->super_block->sit_offset);
+  // g_mix_fs_info->ssd_block_manager = ssd_block_manager;
+
+  // TODO(): Inode 管理器就需要扫描 SIT + SSA
+  // InodeManager inode_manager = NULL;
+  // InitInodeManager(inode_manager, g_mix_fs_info->super_block->sit_offset,
+  // g_mix_fs_info->super_block->ssa_offset);
+
+  // TODO(): 初始化堆分配器(需要配置信息)
+  // Allocator *allocator = NULL;
+  // usize_t virture_address = get_virture_address_base(accessor);
+  // usize_t virture_address_length = get_virture_address_length(accessor);
+  // InitAllocator(allocator, virture_address, virture_address_length,
+  // configure);
+  // g_mix_fs_info->nvm_allocator = allocator;
+
+  // this = g_mix_fs_info;
+}

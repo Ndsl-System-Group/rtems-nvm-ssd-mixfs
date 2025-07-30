@@ -32,7 +32,7 @@ int InitSuperBlock(SuperBlock *this, uint32_t total_blocks,
   g_super_block->ssd_block_size = kSsdBlockSize;
   g_super_block->ssd_total_blocks = total_blocks;
   g_super_block->ssd_free_blocks = total_blocks;
-  g_super_block->root_inode = 0;
+  g_super_block->root_inode = 2;
   g_super_block->check_point_offset = check_point_offset;
   g_super_block->sit_offset = sit_offset;
   g_super_block->ssa_offset = ssa_offset;
