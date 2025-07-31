@@ -13,6 +13,7 @@ typedef struct MixFsInfo {
   void* ssa_manager;
   void* nvm_allocator;
   void* nvm_accessor;
+  void* ssd_accessor;
 
   IMFS_directory_t* root_dir;
 

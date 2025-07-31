@@ -3,6 +3,8 @@
 #include <errno.h>
 #include <stdio.h>
 
+#include "ssd_accessor/ssd_accessor.h"
+
 MixFsInfo *g_mix_fs_info = NULL;
 
 // ****************************** Public API ******************************
@@ -18,11 +20,22 @@ int InitMixFsInfo(MixFsInfo *this) {
     }
   }
 
+  int ret;
+
   // TODO(): 使用物理地址初始化 accessor，然后访问超级块内容
   // Accessor *accessor = NULL;
   // InitAccessor(accessor, PHYCIAL_ADDRESS, PHYCIAL_ADDRESS_LENGTH);
   // g_mix_fs_info->super_block = read_nvm(0, BLOCK_SIZE);
   // g_mix_fs_info->nvm_accessor = accessor;
+
+  // TODO(): SSD 访问器
+  SsdAccessor *ssd_accessor = NULL;
+  ret = InitSsdAccessor(ssd_accessor, 0);
+  if (ret != 0) {
+    printf("fail to init SsaAccessor\n");
+    goto fail;
+  }
+  g_mix_fs_info->ssd_accessor = ssd_accessor;
 
   // g_mix_fs_info->device_id = 0;
 
@@ -51,5 +64,8 @@ int InitMixFsInfo(MixFsInfo *this) {
   // configure);
   // g_mix_fs_info->nvm_allocator = allocator;
 
+  rtems_mutex_init(&g_mix_fs_info->lock, "mixfs_info_lock");
+
   // this = g_mix_fs_info;
+fail:
 }
