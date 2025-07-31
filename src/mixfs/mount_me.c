@@ -38,6 +38,8 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
   //   rootloc->handlers = &minifs_file_handlers;
   rootloc->node_access = &mix_fs_info->root_dir->Node;
 
+  rtems_mutex_init(&mix_fs_info->lock, "mixfs_info_lock");
+
   printf("minifs file system mounted successfully.\n");
   return 0;
 }

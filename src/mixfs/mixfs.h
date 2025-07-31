@@ -10,6 +10,7 @@ typedef struct MixFsInfo {
   dev_t device_id;
   void* ssd_block_manager;
   void* inode_manager;
+  void* ssa_manager;
   void* nvm_allocator;
   void* nvm_accessor;
 

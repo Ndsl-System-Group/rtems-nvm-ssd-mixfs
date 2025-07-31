@@ -32,10 +32,16 @@ int InitMixFsInfo(MixFsInfo *this) {
   // g_mix_fs_info->super_block->sit_offset);
   // g_mix_fs_info->ssd_block_manager = ssd_block_manager;
 
-  // TODO(): Inode 管理器就需要扫描 SIT + SSA
+  // TODO(): Inode 管理器 和 ssa 需要扫描 SIT + SSA
   // InodeManager inode_manager = NULL;
   // InitInodeManager(inode_manager, g_mix_fs_info->super_block->sit_offset,
   // g_mix_fs_info->super_block->ssa_offset);
+  // g_mix_fs_info->inode_manager = inode_manager;
+
+  // SsaManager ssa_manager = NULL;
+  // InitSsaManager(ssa_manager, g_mix_fs_info->super_block->sit_offset,
+  // g_mix_fs_info->super_block->ssa_offset);
+  // g_mix_fs_info->ssa_manager = ssa_manager;
 
   // TODO(): 初始化堆分配器(需要配置信息)
   // Allocator *allocator = NULL;
