@@ -9,12 +9,12 @@
 
 void MixfsLock(const rtems_filesystem_mount_table_entry_t *mt_entry) {
   MixFsInfo *mixfs_info = mt_entry->fs_info;
-  rtems_mutex_lock(&mixfs_info->lock);
+  mixfs_lock(mixfs_info);
 }
 
 void MixfsUnlock(const rtems_filesystem_mount_table_entry_t *mt_entry) {
   MixFsInfo *mixfs_info = mt_entry->fs_info;
-  rtems_mutex_unlock(&mixfs_info->lock);
+  mixfs_unlock(mixfs_info);
 }
 
 static bool MixfsIsDirectory(rtems_filesystem_eval_path_context_t *ctx,
@@ -207,7 +207,7 @@ int MixfsUnmount(rtems_filesystem_mount_table_entry_t *mt_entry) {
 void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
   MixFsInfo *mix_fs_inofo = temp_mt_entry->fs_info;
   // TODO(): 如何查看可以安全卸载？
-  rtems_mutex_lock(&mix_fs_inofo->lock);
+  mixfs_lock(mix_fs_inofo);
 
   // TODO(): 更新 NVM 上的 SIT
   // update_sit_by_free_block_manager(mix_fs_inofo->ssd_block_manager,
@@ -227,8 +227,8 @@ void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
   // TODO(): 关闭设备句柄(即模拟NVM的访问器、分配器)
   // FreeNvmAllocator(mix_fs_inofo->nvm_allocator);
   // FreeNvmAccessor(mix_fs_inofo->nvm_accessor);
-  rtems_mutex_unlock(&mix_fs_inofo->lock);
-  rtems_mutex_destroy(&mix_fs_inofo->lock);
+  mixfs_unlock(mix_fs_inofo);
+  rtems_recursive_mutex_destroy(&mix_fs_inofo->lock);
   // FreeMixFsInfo(mix_fs_inofo);
   temp_mt_entry->fs_info = NULL;
 }

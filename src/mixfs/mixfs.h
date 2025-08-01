@@ -17,7 +17,7 @@ typedef struct MixFsInfo {
 
   IMFS_directory_t* root_dir;
 
-  rtems_mutex lock;
+  rtems_recursive_mutex lock;
 } MixFsInfo;
 
 // ****************************** Public API ******************************
@@ -25,3 +25,7 @@ typedef struct MixFsInfo {
 extern MixFsInfo* g_mix_fs_info;
 
 int InitMixFsInfo(MixFsInfo* this);
+
+void mxifs_init_lock(MixFsInfo* fs);
+void mixfs_lock(MixFsInfo* fs);
+void mixfs_unlock(MixFsInfo* fs);
