@@ -26,6 +26,6 @@ extern MixFsInfo* g_mix_fs_info;
 
 int InitMixFsInfo(MixFsInfo* this);
 
-void mxifs_init_lock(MixFsInfo* fs);
-void mixfs_lock(MixFsInfo* fs);
-void mixfs_unlock(MixFsInfo* fs);
+void MixfsLockInit(MixFsInfo* this);
+void MixfsLock(MixFsInfo* this);
+void MixfsUnlock(MixFsInfo* this);

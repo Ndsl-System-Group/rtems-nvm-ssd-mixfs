@@ -70,29 +70,29 @@ int InitMixFsInfo(MixFsInfo *this) {
 fail:
 }
 
-void mxifs_init_lock(MixFsInfo* fs){
-  if (fs == NULL) {
+void MixfsLockInit(MixFsInfo* this){
+  if (this == NULL) {
       printf("ERROR: Attempted to lock NULL file system instance.\n");
       // 这里通常会触发断言或致命错误
       return;
   }
-  rtems_recursive_mutex_init(&fs->lock, "mixfs_info_lock");
+  rtems_recursive_mutex_init(&this->lock, "mixfs_info_lock");
 }
 
-void mixfs_lock(MixFsInfo* fs){
-  if (fs == NULL) {
+void MixfsLock(MixFsInfo* this){
+  if (this == NULL) {
         printf("ERROR: Attempted to lock NULL file system instance.\n");
         // 这里通常会触发断言或致命错误
         return;
     }
-    rtems_recursive_mutex_lock(&fs->lock);
+    rtems_recursive_mutex_lock(&this->lock);
 }
 
-void mixfs_unlock(MixFsInfo* fs) {
-    if (fs == NULL) {
+void MixfsUnlock(MixFsInfo* this) {
+    if (this == NULL) {
         printf("ERROR: Attempted to unlock NULL file system instance.\n");
         // 这里通常会触发断言或致命错误
         return;
     }
-    rtems_recursive_mutex_unlock(&fs->lock);
+    rtems_recursive_mutex_unlock(&this->lock);
 }

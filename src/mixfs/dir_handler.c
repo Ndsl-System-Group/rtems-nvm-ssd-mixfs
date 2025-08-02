@@ -29,19 +29,19 @@ rtems_MixFS_dir_open(rtems_libio_t *iop, const char *path, int oflag, mode_t mod
 
   mixfs_dinode_t *dinode;
 
-  mixfs_lock(fs);
+  MixfsLock(fs);
 
   dinode = MIXFS_GET_DINODE_PTR(ino);
   if (dinode == NULL) {
     // This case should ideally not happen if ino is valid
-    mixfs_unlock(fs);
+    MixfsUnlock(fs);
     errno = EIO;
     return -1;
   }
   
   if (!S_ISDIR(dinode->inode_head.mode)) {
       // If not a directory, unlock and return an error.
-      mixfs_unlock(fs);
+      MixfsUnlock(fs);
       errno = ENOTDIR;
       return -1;
     }
@@ -49,7 +49,7 @@ rtems_MixFS_dir_open(rtems_libio_t *iop, const char *path, int oflag, mode_t mod
   // dinode->inode_head.reference_count++; 
   iop->offset = 0;
 
-  mixfs_unlock(fs);
+  MixfsUnlock(fs);
   return 0;
 }
 
@@ -89,18 +89,18 @@ rtems_MixFS_dir_read(rtems_libio_t *iop, void *buffer, size_t count )
 
   int current_hash_index=iop->offset;   //MIXFS控制offset为hash table的下标
 
-  mixfs_lock(fs);
+  MixfsLock(fs);
 
   dinode = MIXFS_GET_DINODE_PTR(ino);
   if (dinode == NULL) {
-    mixfs_unlock(fs);
+    MixfsUnlock(fs);
     errno = EIO; // Inode not found
     return -1;
   }
 
   byte_read=mixfs_dir_read(dinode, iop, buffer, count);
 
-  mixfs_unlock(fs);
+  MixfsUnlock(fs);
   return byte_read;
 }
 
@@ -125,18 +125,18 @@ rtems_MixFS_dir_fstat (const rtems_filesystem_location_info_t* pathloc, struct s
     return -1;
   }
 
-  mixfs_lock(fs);
+  MixfsLock(fs);
 
   dinode = MIXFS_GET_DINODE_PTR(ino);
   if (dinode == NULL) {
-     mixfs_unlock(fs);
+     MixfsUnlock(fs);
     errno = EIO; // Internal error
     return -1;
   }
 
   mixfs_dir_fstat(fs, dinode, buf, ino);
 
-   mixfs_unlock(fs);
+   MixfsUnlock(fs);
   return 0;
 }
 
