@@ -1,22 +1,24 @@
 #include "check_point.h"
 
-static CheckPoint *g_check_point = NULL;
+#include "const_def.h"
+#include "nvm_allocator/nvm_allocator.h"
+
+static CheckPoint* g_check_point = NULL;
 
 // ****************************** Public API ******************************
 
-int InitCheckPoint(CheckPoint *this) {
-  if (!g_check_point || !g_check_point->valid) {
-    g_check_point = NvmAlloc(sizeof(CheckPoint));
+CheckPoint* InitCheckPoint(void) {
+  if (g_check_point == NULL || g_check_point->valid == false) {
+    g_check_point = NvmAlloc(kNvmBlockSize);
     if (g_check_point == NULL) {
       fprintf(stderr, "Failed to allocate memory for CheckPoint.\n");
-      return -ENOMEM;
+      return NULL;
     }
-    g_check_point->check_point_size = sizeof(CheckPoint);
+
+    g_check_point->check_point_size = kNvmBlockSize;
     g_check_point->valid = true;
     printf("CheckPoint initialized successfully.\n");
   }
 
-  this = g_check_point;
-
-  return 0;
+  return g_check_point;
 };
