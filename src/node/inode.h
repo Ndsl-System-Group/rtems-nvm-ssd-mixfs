@@ -10,7 +10,7 @@
 
 
 #include "hashtable.h"
-#include "mixfs.h"
+#include "mixfs/mixfs.h"
 
 #define MAX_MAPPING_TABLE_SIZE 50
 

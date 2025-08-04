@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 
-#include "mixfs.h"
+#include "mixfs/mixfs.h"
 #include "inode.h"
 #include "hashtable.h"
 

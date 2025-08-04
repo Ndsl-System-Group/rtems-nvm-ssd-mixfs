@@ -8,8 +8,8 @@
 #include <sys/param.h>
 #include <sys/stat.h>
 
-#include "hashtable.h"
-#include "inode.h"
+#include "node/hashtable.h"
+#include "node/inode.h"
 #include "mixfs.h"
 
 /**

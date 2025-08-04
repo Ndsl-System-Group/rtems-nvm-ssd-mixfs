@@ -2,7 +2,7 @@
 
 #include <stdbool.h>
 
-#include "inode.h"
+#include "node/inode.h"
 #include "mixfs.h"
 
 // ****************************** Private API ******************************

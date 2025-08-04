@@ -64,7 +64,7 @@ int InitMixFsInfo(MixFsInfo *this) {
   // configure);
   // g_mix_fs_info->nvm_allocator = allocator;
 
-  mxifs_init_lock(g_mix_fs_info);
+  MixfsLockInit(g_mix_fs_info);
 
   // this = g_mix_fs_info;
 fail:
