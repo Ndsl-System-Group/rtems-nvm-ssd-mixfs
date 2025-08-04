@@ -14,8 +14,7 @@ typedef struct SsdFreeBlockManager {
 
 // ****************************** Public API ******************************
 
-SsdFreeBlockManager* InitSsdFreeBlockManager(SsdFreeBlockManager* this,
-                                             uint32_t ssd_block_num);
+SsdFreeBlockManager* InitSsdFreeBlockManager(uint32_t ssd_block_num);
 
 void DestroySsdFreeBlockManager(SsdFreeBlockManager* this);
 

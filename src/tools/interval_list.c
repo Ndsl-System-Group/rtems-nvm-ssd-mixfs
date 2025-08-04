@@ -12,27 +12,32 @@
 
 // ****************************** Private API ******************************
 
-IntervalList *InitIntervalList() {
-  IntervalList *interval_list = malloc(sizeof(IntervalList));
+int InitIntervalList(IntervalList *interval_list) {
+  if (interval_list == NULL) {
+    return -EINVAL;
+  }
+
   ListInit(&interval_list->head_node.list_node);
   interval_list->head_node.start = 0;
-  interval_list->head_node.length = 0;
+  interval_list->head_node.length = 1;
+
   interval_list->total_nodes = 0;
-  return interval_list;
+  return 0;
 };
 
-void DestroyIntervalList(IntervalList *this) {
-  if (this == NULL) {
+void DestroyIntervalList(IntervalList *interval_list) {
+  if (interval_list == NULL) {
     return;
   }
 
-  IntervalNode *current_interval_node = NextIntervalNode(&this->head_node);
-  while (current_interval_node != &this->head_node) {
+  IntervalNode *current_interval_node =
+      NextIntervalNode(&interval_list->head_node);
+  while (current_interval_node != &interval_list->head_node) {
     IntervalNode *next_interval_node = NextIntervalNode(current_interval_node);
     DelIntervalNode(current_interval_node);
     current_interval_node = next_interval_node;
   }
-  free(this);
+  free(interval_list);
 };
 
 void MergeIntervalNode(IntervalList *interval_list,

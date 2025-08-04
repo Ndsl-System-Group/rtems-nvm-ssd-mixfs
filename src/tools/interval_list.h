@@ -18,9 +18,9 @@ typedef struct IntervalList {
 
 // ****************************** Public API ******************************
 
-IntervalList *InitIntervalList();
+int InitIntervalList(IntervalList *interval_list);
 
-void DestroyIntervalList(IntervalList *this);
+void DestroyIntervalList(IntervalList *interval_list);
 
 IntervalNode *AllocIntervalNode(IntervalList *interval_list, uint32_t start,
                                 uint32_t length);
