@@ -97,7 +97,7 @@ int MixFsMknod(const rtems_filesystem_location_info_t *parentloc,
   // goto fail_init_node
 
   // TODO(): 在父节点上添加一个条目
-  // ret = add_entry(parent_node, node);
+  // ret = add_entry(parent_node, node, name, namelen);
   // goto fail_add_entry:
 
   return 0;
@@ -134,7 +134,7 @@ int MixfsRmnod(const rtems_filesystem_location_info_t *parentloc,
   // goto fail_release_nlink;
 
   // TODO(): 父节点删除这个条目
-  // ret = del_entry(parent_node, node);
+  // ret = del_entry(parent_node, entry_off);
   // goto fail_add_entry:
 }
 
@@ -266,13 +266,13 @@ int MixfsRename(const rtems_filesystem_location_info_t *oldparentloc,
   IMFS_jnode_t *old_node = (IMFS_jnode_t *)oldloc->node_access;
 
   // TODO(): 从旧目录删除节点
-  // ret = del_entry(oldparent_node, node);
+  // ret = del_entry(oldparent_node, entry_off);
 
   // TODO(): 旧节点变成新节点
   // IMFS_jnode_t *new_node = rename(old_node, name, namelen);
 
   // TODO(): 添加新节点到新目录
-  // ret = add_entry(newparent_node, new_node);
+  // ret = add_entry(newparent_node, new_node, name, namelen);
 
   // return ret;
 }

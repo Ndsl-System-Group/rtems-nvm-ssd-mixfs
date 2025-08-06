@@ -26,9 +26,10 @@ typedef struct {
 } HashTable_t;
 
 void create_hashtable(HashTable_t *table);
-mixfs_ino find(HashTable_t *table, const char *name,uint16_t* file_type);
-int insert(HashTable_t *table, const char *name, mixfs_ino ino, uint16_t file_type);
+mixfs_ino find(HashTable_t *table, const char *name, uint32_t* entry_off);
+int insert(HashTable_t *table, const char *name, size_t namelen, mixfs_ino ino, uint16_t file_type);
 int delete_key(HashTable_t *table, const char *name);
+int delete_by_off(HashTable_t *table, uint32_t entry_off);
 int update(HashTable_t *table, const char *name, mixfs_ino new_ino, uint16_t file_type);
 
 

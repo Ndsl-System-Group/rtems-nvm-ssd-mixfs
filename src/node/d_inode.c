@@ -2,11 +2,14 @@
 #include <rtems.h>
 #include <string.h>
 #include <stdlib.h>
+#include <errno.h>
+#include <sys/time.h>
+#include <stdbool.h>
 
 #include "mixfs/mixfs.h"
 #include "inode.h"
 #include "hashtable.h"
-
+#include <sys/lock.h>
 
 ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer, size_t count){
 
@@ -35,8 +38,8 @@ ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer,
       dirent_ptr->d_namlen = strlen(dirent_ptr->d_name);
       dirent_ptr->d_off = i+1;
       dirent_ptr->d_reclen=sizeof(struct dirent);
-      dirent_ptr->d_type = entry->file_type == S_IFDIR ? DT_DIR \
-                          :( entry->file_type == S_IFREG ? DT_REG : DT_UNKNOWN);
+      dirent_ptr->d_type = S_ISDIR(entry->file_type) ? DT_DIR \
+                          :( S_ISREG(entry->file_type) ? DT_REG : DT_UNKNOWN);
       // printf("After assignments, in function mixfs_dir_read(), dirent_ptr->d_ino: %lu, dirent_ptr->d_name:: %s, dirent_ptr->d_off: %ld, dirent_ptr->d_type: %s, dirent_ptr->d_reclen: %d, dirent_ptr->d_namlen: %u\n",\
       //        (unsigned long)dirent_ptr->d_ino, dirent_ptr->d_name, (long)dirent_ptr->d_off, \
       //        (dirent_ptr->d_type == DT_DIR ? "DIR" : ( dirent_ptr->d_type == DT_REG ? "FILE" : "UNKNOWN")),
@@ -65,8 +68,8 @@ void mixfs_dir_fstat(MixFsInfo *fs, mixfs_dinode_t* dinode, struct stat* buf, mi
   buf->st_ino = ino;
   buf->st_mode = mixfs_to_posix_mode(dinode->inode_head.mode);
   buf->st_nlink = dinode->inode_head.links;
-  buf->st_uid = dinode->inode_head.owner;
-  buf->st_gid = dinode->inode_head.owner; // TODO:修正GID
+  buf->st_uid = dinode->inode_head.std_uid;
+  buf->st_gid = dinode->inode_head.std_gid; 
   buf->st_size = dinode->inode_head.size;
   buf->st_blksize = 4096;                //TODO：需和nvm层确定，修改块大小
   buf->st_blocks = (dinode->inode_head.size + 512 - 1) / 512;  //占用的块数，暂定以512字节位单位   //TODO：需和nvm层确定，修改这个大小
@@ -74,4 +77,214 @@ void mixfs_dir_fstat(MixFsInfo *fs, mixfs_dinode_t* dinode, struct stat* buf, mi
   buf->st_atime   = dinode->inode_head.atime;
   buf->st_mtime   = dinode->inode_head.mtime;
   buf->st_ctime   = dinode->inode_head.ctime;
+}
+
+
+bool is_dir(void* node){
+  if(!node){
+    return false;
+  }
+
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t *)node;
+  if(S_ISDIR(node_head->mode))
+    return true;
+  else
+    return false;
+}
+
+
+
+bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, char* token) {
+  if(!dir_node){
+    printf("FindEntryInDirNode: dir_node==NULL\n");
+    errno = EINVAL;
+    return false;
+  }
+
+  if(!entry_node){
+    printf("FindEntryInDirNode: entry_node==NULL\n");
+    errno = EINVAL;
+    return false;
+  }
+
+  if (!token || token[0] == '\0') {
+    printf("FindEntryInDirNode: token is NULL or empty\n");
+    errno = EINVAL;
+    return false;
+  }
+
+  uint32_t entry_off;
+  // mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)entry_node;
+  mixfs_ino entry_ino = find(&dir_node->hash_table, token, &entry_off);   //找到ino号
+  if(entry_ino == EMPTY_INO){
+    printf("FindEntryInDirNode: no token: %s\n",token);
+    errno = ENOENT;
+    return false;
+  }
+
+  //ino号转换成inode_head_t指针
+  mixfs_inode_head_t* ptr = MIXFS_GET_INODE_HEAD_PTR(entry_ino);  
+  if(!ptr){
+    printf("FindEntryInDirNode: fail to get dinode_ptr\n");
+    errno = EIO;
+    return false;
+  }
+
+  if(S_ISDIR(ptr->mode)){
+    *entry_node = MIXFS_GET_DINODE_PTR(entry_ino);
+  }
+  else{
+    *entry_node = MIXFS_GET_FINODE_PTR(entry_ino);
+  }
+
+  return true;
+}
+
+
+
+bool check_flag(mixfs_dinode_t* dinode, uint16_t flags){
+  if(!dinode){
+    printf("check_flag: dinode is NULL\n");
+    errno = EINVAL;
+    return false;
+  }
+
+  if(!S_ISDIR(mixfs_get_dinode_mode(dinode))){
+    printf("check_flag: dinode is not a dir\n");
+    errno = ENOTDIR;
+    return false;
+  }
+
+  return (dinode->inode_head.mode & flags) != 0 ? true : false;
+}
+
+
+
+int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off){
+  if(!dir_node){
+    printf("del_entry: dir_inode is NULL\n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  if(entry_off >= MAX_HASH_TABLE_SIZE){
+    printf("del_entry: entry_off out of range \n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  int res = delete_by_off(&dir_node->hash_table, entry_off);
+  if(res < 0){
+    if(res == -ENOENT){
+      printf("del_entry: offset: %d has no entry \n",entry_off);
+    }
+    else{
+      printf("del_entry: fail to delete entry , errno:%d \n", res);
+    }
+    errno = -res;
+    return -1;
+  }
+
+  return 0;
+}
+
+
+int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen){
+  if(!dir_node){
+    printf("add_entry: dir_inode is NULL\n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  if(!entry_node){
+    printf("add_entry: entry_node is NULL \n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  if(name[0] == '\0'){
+    printf("add_entry:name is empty \n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)entry_node;
+  int res = insert(&dir_node->hash_table,
+                   name,
+                   namelen, 
+                   MIXFS_GET_INO_FROM_HEAD_PTR(node_head), 
+                   node_head->mode);
+  if(res < 0){
+    if (res == -EEXIST) {
+      errno = EEXIST;
+      printf("add_entry: name: '%s' already exists\n", name);
+    } else {
+      errno = EIO;
+      printf("add_entry: failed to insert '%s', err=%d\n", name, res);
+    }
+    return -1;
+  }
+
+  return 0;
+}
+
+
+
+int mixfs_fchomd(void* node, uint16_t mode){
+  if(!node){
+    printf( "mixfs_fchomd: invalid dinode pointer\n");
+    errno = EINVAL;
+    return -1;
+  }
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;  
+
+  node_head->mode = mode;
+
+  // 最后修改 dinode 的时间
+  struct bintime bt;
+  rtems_clock_get_realtime_bintime(&bt);
+  node_head->ctime = bt.sec;
+
+  return 0;
+}
+
+
+int mixfs_chown(void* node, uint32_t owner, uint32_t group){
+  if(!node){
+    printf( "mixfs_chown: invalid dinode pointer\n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node; 
+
+  node_head->std_uid = owner;
+  node_head->std_gid = group;
+
+  // 最后修改 dinode 的时间
+  struct bintime bt;
+  // _Timecounter_Getbintime( &now );
+  rtems_clock_get_realtime_bintime(&bt);
+  node_head->ctime = bt.sec;
+
+  return 0;
+}
+
+
+int release_reference(void* node){
+    if(!node){
+    printf( "release_reference: invalid dinode pointer\n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node; 
+
+  if(!node_head->reference_count){
+    printf("release_reference: reference_count underflow or zero \n");
+    errno = EINVAL;
+    return -1;
+  }
+  node_head->reference_count--;
+  return 0;
 }

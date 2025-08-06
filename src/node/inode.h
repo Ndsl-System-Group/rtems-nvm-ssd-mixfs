@@ -26,60 +26,23 @@ typedef uint32_t mixfs_time;
 
 typedef struct mixfs_inode_head_t{
 
-  /**
-    * The number of links to the inode.
-    */
-  uint16_t links;
+  uint16_t links;              //硬链接计数
+  uint16_t mode;               //文件模式：包含文件类型（如普通文件、目录）和访问权限。 
+  uint32_t reference_count;    //内存引用计数
+  off_t size;                  //文件大小（字节）
+  // char name[MIXFS_FILENAME_MAX + 1];  //文件名，同目录项里面的name
 
-  /**
-   * The mode of the node. 
-   */
-  uint16_t mode;
+  uint32_t std_uid;            //文件所有者的用户标识符
+  uint32_t std_gid;            //文件所有者的组标识符。
 
-  /**
-   * The owner of the node.
-   */
-  uint32_t owner;
+  uint16_t block_offset;       //块内偏移量：最后一个数据块中有效数据的字节数。
+  uint32_t block_count;        //文件数据占用的逻辑块总数。
 
-  /**
-    * Amount of data held in the last block data.
-    */
-  uint16_t block_offset;
+  mixfs_time atime;            //最后一次访问文件的时间
+  mixfs_time mtime;            //最后一次修改文件的时间
+  mixfs_time ctime;            //最后一次修改 inode 的时间
 
-  /**
-   * Number of blocks held by this file.
-   */
-  uint32_t block_count;
-
-  /**
-   * The access time. The last time the file was read.
-   */
-  mixfs_time atime;
-
-  /**
-   * The modified time. The last time the file was written too.
-   */
-  mixfs_time mtime;
-
-  /**
-   * The change time. The last time the inode was written too.
-   */
-  mixfs_time ctime;
-
-  /**
-   * The reference count. 
-   */
-  uint32_t reference_count;
-
-  /**
-   * The size of file .
-   */
-  off_t size;
-
-  // /**
-  //  * The reserved pointer .
-  //  */
-  // uint64_t next_hash_table;
+  // void* next;
 
 } mixfs_inode_head_t;
 
@@ -132,6 +95,12 @@ typedef struct mixfs_dir_inode_t
 
 #define MIXFS_GET_DINODE_PTR(_dino) ((mixfs_dinode_t* )_dino)
 #define MIXFS_GET_FINODE_PTR(_fino) ((mixfs_finode_t* )_fino) 
+#define MIXFS_GET_INODE_HEAD_PTR(_ino_val) ((mixfs_inode_head_t*)_ino_val)
+
+#define MIXFS_GET_DINO_FROM_PTR(_dinode_ptr) ((mixfs_ino)(uintptr_t)(_dinode_ptr))
+#define MIXFS_GET_FINO_FROM_PTR(_finode_ptr) ((mixfs_ino)(uintptr_t)(_finode_ptr))
+#define MIXFS_GET_INO_FROM_HEAD_PTR(_inode_head_ptr) ((mixfs_ino)(uintptr_t)(_inode_head_ptr))
+
 
 
  /* Return the file system structure given a path location.
@@ -203,5 +172,14 @@ static inline uint16_t mixfs_get_fnode_mode(mixfs_finode_t *fnode_ptr){
 
 ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer, size_t count);
 void mixfs_dir_fstat(MixFsInfo *fs,  mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino);
+
+
+bool is_dir(void* node);
+bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, char* token);
+bool check_flag(mixfs_dinode_t* dinode, uint16_t flags);
+int del_entry(mixfs_dinode_t* dir_node, void* entry_node);
+int add_entry(mixfs_dinode_t* dir_node,  void* entry_node);
+int mixfs_fchomd(void* node, uint16_t mode);
+int mixfs_chown(void* dinode, uint32_t owner, uint32_t group);
 
 #endif

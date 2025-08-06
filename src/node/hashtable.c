@@ -18,7 +18,7 @@ static uint32_t hash_string(const char *str) {
 }
 
 
-mixfs_ino find(HashTable_t *table, const char *name, uint16_t* file_type) {
+mixfs_ino find(HashTable_t *table, const char *name, uint32_t* entry_off) {
   uint32_t index = hash_string(name);
   uint32_t start_index = index;
 
@@ -32,7 +32,7 @@ mixfs_ino find(HashTable_t *table, const char *name, uint16_t* file_type) {
 
     // 如果槽位不是已删除状态，并且文件名匹配
     if (entry->ino != DELETED_INO && strcmp(entry->name, name) == 0) {
-      *file_type = entry->file_type;
+      *entry_off = index;
       return entry->ino; // Found!
     }
 
@@ -46,7 +46,7 @@ mixfs_ino find(HashTable_t *table, const char *name, uint16_t* file_type) {
   }
 }
 
-int insert(HashTable_t *table, const char *name, mixfs_ino ino, uint16_t file_type) {
+int insert(HashTable_t *table, const char *name, size_t namelen, mixfs_ino ino, uint16_t file_type) {
   if (table->count >= MAX_HASH_TABLE_SIZE) {
     return -ENOSPC; // No space left in directory
   }
@@ -68,8 +68,9 @@ int insert(HashTable_t *table, const char *name, mixfs_ino ino, uint16_t file_ty
 
     // 找到了一个空槽或已删除的槽，可以插入
     if (entry->ino == EMPTY_INO || entry->ino == DELETED_INO) {
-      strncpy(entry->name, name, MIXFS_FILENAME_MAX);
-      entry->name[MIXFS_FILENAME_MAX] = '\0'; // 确保 null 结尾
+      int cpy_len = namelen > MIXFS_FILENAME_MAX ? MIXFS_FILENAME_MAX : namelen;
+      memcpy(entry->name, name, cpy_len);
+      entry->name[cpy_len] = '\0'; // 确保 null 结尾
       entry->file_type = file_type;
       //TODO:写回nvm
       entry->ino = ino;
@@ -123,6 +124,23 @@ int delete_key(HashTable_t *table, const char *name)
         }
     }
 }
+
+
+int delete_by_off(HashTable_t *table, uint32_t entry_off){
+  if(entry_off >= MAX_HASH_TABLE_SIZE){
+    return  -EINVAL;
+  }
+
+  HashNode_t *entry = &table->entries[entry_off];
+  if(entry->ino == DELETED_INO || entry->ino == EMPTY_INO){
+    return -ENOENT;
+  }
+
+  entry->ino = DELETED_INO; // Mark as deleted (tombstone)
+  table->count--;
+  return 0;
+}
+
 
 int update(HashTable_t *table, const char *name, mixfs_ino new_ino, uint16_t file_type)
 {

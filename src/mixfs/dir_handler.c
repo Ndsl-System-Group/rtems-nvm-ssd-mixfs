@@ -136,7 +136,7 @@ rtems_MixFS_dir_fstat (const rtems_filesystem_location_info_t* pathloc, struct s
 
   mixfs_dir_fstat(fs, dinode, buf, ino);
 
-   MixfsUnlock(fs);
+  MixfsUnlock(fs);
   return 0;
 }
 
