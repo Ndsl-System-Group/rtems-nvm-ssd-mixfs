@@ -177,8 +177,8 @@ void mixfs_dir_fstat(MixFsInfo *fs,  mixfs_dinode_t* dinode, struct stat* buf, m
 bool is_dir(void* node);
 bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, char* token);
 bool check_flag(mixfs_dinode_t* dinode, uint16_t flags);
-int del_entry(mixfs_dinode_t* dir_node, void* entry_node);
-int add_entry(mixfs_dinode_t* dir_node,  void* entry_node);
+int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off);
+int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen);
 int mixfs_fchomd(void* node, uint16_t mode);
 int mixfs_chown(void* dinode, uint32_t owner, uint32_t group);
 
