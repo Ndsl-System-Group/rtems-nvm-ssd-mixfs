@@ -7,10 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
-SsdAccessor* g_ssd_accessor = NULL;
+#include "const_def.h"
+
+static SsdAccessor* g_ssd_accessor = NULL;
 
 static const uint32_t kDefaultSsdLength = 256 * 1024 * 1024;
-static const uint32_t kBlockSize = 4 * 1024;
 
 // ****************************** Private API ******************************
 
@@ -20,7 +21,7 @@ void* BlkIdToVirtualAddress(SsdAccessor* this, uint32_t blk_id) {
     return NULL;
   }
 
-  void* virtual_address = this->ssd_base_address + (blk_id * kBlockSize);
+  void* virtual_address = this->ssd_base_address + (blk_id * kSsdBlockSize);
   return virtual_address;
 }
 
@@ -29,34 +30,36 @@ uint32_t VirtualAddressToBlkId(SsdAccessor* this, void* virtual_address) {
     printf("Unvalid SsdAccessor\n");
     return -EINVAL;
   }
-  uint32_t blk_id = (virtual_address - this->ssd_base_address) / kBlockSize;
+  uint32_t blk_id = (virtual_address - this->ssd_base_address) / kSsdBlockSize;
   return blk_id;
 }
 
 // ****************************** Public API ******************************
 
-int InitSsdAccessor(SsdAccessor* this, uint32_t ssd_length) {
+SsdAccessor* InitSsdAccessor(void* ssd_base_address, uint32_t ssd_length) {
   if (g_ssd_accessor == NULL || g_ssd_accessor->valid == false) {
     g_ssd_accessor = calloc(1, sizeof(SsdAccessor));
     if (g_ssd_accessor == NULL) {
-      return -ENOMEM;
+      return NULL;
     }
 
     uint32_t final_ssd_length =
         (ssd_length == 0 ? kDefaultSsdLength : ssd_length);
 
-    g_ssd_accessor->ssd_base_address = calloc(1, final_ssd_length);
-    if (g_ssd_accessor->ssd_base_address == NULL) {
-      return -ENOMEM;
+    void* final_ssd_base_address = (ssd_base_address == NULL)
+                                       ? calloc(1, final_ssd_length)
+                                       : ssd_base_address;
+    if (final_ssd_base_address == NULL) {
+      return NULL;
     }
+    g_ssd_accessor->ssd_base_address = final_ssd_base_address;
     g_ssd_accessor->ssd_length = final_ssd_length;
-    g_ssd_accessor->max_blk_id = final_ssd_length / kBlockSize;
+    g_ssd_accessor->ssd_block_num = final_ssd_length / kSsdBlockSize;
 
     g_ssd_accessor->valid = true;
   }
-  this = g_ssd_accessor;
 
-  return 0;
+  return g_ssd_accessor;
 }
 
 void DestorySsdAccessor(SsdAccessor* this) {
@@ -65,6 +68,7 @@ void DestorySsdAccessor(SsdAccessor* this) {
     return -EINVAL;
   }
   free(this->ssd_base_address);
+  this->valid = false;
   free(this);
   g_ssd_accessor = NULL;
 }
@@ -74,16 +78,16 @@ int ReadSsd(SsdAccessor* this, void* buf, uint32_t blk_id) {
     printf("Unvalid SsdAccessor\n");
     return -EINVAL;
   }
-  if (buf == NULL || blk_id >= this->max_blk_id) {
+  if (buf == NULL || blk_id >= this->ssd_block_num) {
     printf("Unvalid buf or blk_id\n");
     return -EINVAL;
   }
 
   void* virtual_address = BlkIdToVirtualAddress(this, blk_id);
 
-  memcpy(buf, virtual_address, kBlockSize);
+  memcpy(buf, virtual_address, kSsdBlockSize);
   RTEMS_COMPILER_MEMORY_BARRIER();
-  return kBlockSize;
+  return kSsdBlockSize;
 }
 
 int WriteSsd(SsdAccessor* this, void* buf, uint32_t blk_id) {
@@ -91,13 +95,31 @@ int WriteSsd(SsdAccessor* this, void* buf, uint32_t blk_id) {
     printf("Unvalid SsdAccessor\n");
     return -EINVAL;
   }
-  if (buf == NULL || blk_id >= this->max_blk_id) {
+  if (buf == NULL || blk_id >= this->ssd_block_num) {
     printf("Unvalid buf or blk_id\n");
     return -EINVAL;
   }
 
   void* virtual_address = BlkIdToVirtualAddress(this, blk_id);
   RTEMS_COMPILER_MEMORY_BARRIER();
-  memcpy(virtual_address, buf, kBlockSize);
-  return kBlockSize;
+  memcpy(virtual_address, buf, kSsdBlockSize);
+  return kSsdBlockSize;
+}
+
+uint32_t GetSsdLength(SsdAccessor* this) {
+  if (this == NULL || this->valid == false) {
+    printf("Unvalid SsdAccessor\n");
+    return -EINVAL;
+  }
+
+  return this->ssd_length;
+}
+
+uint32_t GetSsdBlockNum(SsdAccessor* this) {
+  if (this == NULL || this->valid == false) {
+    printf("Unvalid SsdAccessor\n");
+    return -EINVAL;
+  }
+
+  return this->ssd_block_num;
 }

@@ -16,4 +16,4 @@ typedef struct Ssa {
 
 // ****************************** Public API ******************************
 
-int InitSsa(Ssa *this, uint32_t total_ssd_blocks);
+Ssa *InitSsa(uint32_t total_ssd_blocks);

@@ -13,7 +13,7 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
 
   int ret = 0;
   MixFsInfo* mix_fs_info = NULL;
-  ret = InitMixFsInfo(mix_fs_info);
+  ret = InitMixFsInfo();
 
   // 1. 初始化根目录节点：初始化根目录的页表项（链表）
   IMFS_directory_t* root_dir = mix_fs_info->root_dir;

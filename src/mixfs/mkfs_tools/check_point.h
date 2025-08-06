@@ -6,8 +6,6 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "nvm_allocator.h"
-
 typedef struct CheckPoint {
   bool valid;
   uint32_t check_point_size;
@@ -15,4 +13,4 @@ typedef struct CheckPoint {
 
 // ****************************** Public API ******************************
 
-int InitCheckPoint(CheckPoint *this);
+CheckPoint* InitCheckPoint(void);

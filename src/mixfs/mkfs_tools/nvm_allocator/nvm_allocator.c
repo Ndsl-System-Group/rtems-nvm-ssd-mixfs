@@ -10,19 +10,24 @@ static NvmAllocator *g_nvm_allocator = NULL;
 
 // TODO(7.26): unsigned long, 外部传入负数时的溢出处理？
 int InitNvmAllocator(void *nvm_address, size_t nvm_length) {
-  if (nvm_address == NULL || nvm_length == 0) {
+  if (nvm_length == 0) {
     fprintf(stderr, "Invalid NVM address or length.\n");
     return -EINVAL;
   }
 
-  if (g_nvm_allocator == NULL) {
+  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
     g_nvm_allocator = calloc(1, sizeof(NvmAllocator));
     if (g_nvm_allocator == NULL) {
       fprintf(stderr, "Failed to allocate memory for NVM Allocator.\n");
       return -ENOMEM;
     }
 
-    memset(nvm_address, 0, nvm_length);
+    if (nvm_address == NULL) {
+      nvm_address = calloc(1, nvm_length);
+    } else {
+      memset(nvm_address, 0, nvm_length);
+    }
+
     g_nvm_allocator->base_address = nvm_address;
     g_nvm_allocator->total_size = nvm_length;
     g_nvm_allocator->current_offset = 0;
@@ -30,16 +35,6 @@ int InitNvmAllocator(void *nvm_address, size_t nvm_length) {
   }
 
   return 0;
-}
-
-void NvmClear(void) {
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
-    fprintf(stderr, "NVM Allocator is not initialized or invalid.\n");
-    return;
-  }
-
-  memset(g_nvm_allocator->base_address, 0, g_nvm_allocator->total_size);
-  g_nvm_allocator->current_offset = 0;
 }
 
 void FreeNvmAllocator(void) {
@@ -52,6 +47,13 @@ void FreeNvmAllocator(void) {
   g_nvm_allocator = NULL;
 }
 
+void *NvmCurrentAddress(void) {
+  void *allocated_address =
+      (char *)g_nvm_allocator->base_address + g_nvm_allocator->current_offset;
+
+  return allocated_address;
+};
+
 void *NvmAlloc(size_t size) {
   if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
     fprintf(stderr, "NVM Allocator is not valid.\n");
@@ -62,12 +64,23 @@ void *NvmAlloc(size_t size) {
     return NULL;
   }
 
-  void *allocated_address =
-      (char *)g_nvm_allocator->base_address + g_nvm_allocator->current_offset;
+  void *allocated_address = NvmCurrentAddress();
   g_nvm_allocator->current_offset += size;
 
   return allocated_address;
 }
+
+void NvmClear(void) {
+  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
+    fprintf(stderr, "NVM Allocator is not initialized or invalid.\n");
+    return;
+  }
+
+  memset(g_nvm_allocator->base_address, 0, g_nvm_allocator->total_size);
+  g_nvm_allocator->current_offset = 0;
+}
+
+// ****************************** Private API ******************************
 
 size_t PtrToOffset(void *ptr) {
   if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
@@ -90,5 +103,3 @@ void *OffsetToPtr(size_t offset) {
 
   return (char *)g_nvm_allocator->base_address + offset;
 }
-
-// ****************************** Private API ******************************

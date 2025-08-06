@@ -5,15 +5,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct SitEntry {
-  bool valid;
-} SitEntry;
+#include "tools/bitmap.h"
 
 typedef struct Sit {
-  SitEntry *sit_array_ptr;  // SIT 下标是 SSD 块号
+  BitMap* bit_map;
   uint32_t size;
 } Sit;
 
 // ****************************** Public API ******************************
 
-int InitSit(Sit *this, uint32_t total_ssd_blocks);
+Sit* InitSit(uint32_t total_ssd_blocks);
+
+// TODO(): 转发 & 更新 bitmap

@@ -15,8 +15,11 @@ typedef struct NvmAllocator {
 int InitNvmAllocator(void *nvm_address, size_t nvm_length);
 void FreeNvmAllocator(void);
 
-void NvmClear(void);
+void *NvmCurrentAddress(void);
 void *NvmAlloc(size_t size);
+void NvmClear(void);
+
+// ****************************** Private API ******************************
 
 size_t PtrToOffset(void *ptr);
 void *OffsetToPtr(size_t offset);

@@ -3,17 +3,19 @@
 #include <rtems/imfsimpl.h>
 
 #include "mkfs_tools/super_block.h"
+#include "ssd_accessor/ssd_accessor.h"
+#include "ssd_free_block_manager/ssd_free_block_manager.h"
 
 typedef struct MixFsInfo {
-  SuperBlock super_block;
+  SuperBlock* super_block;
 
   dev_t device_id;
-  void* ssd_block_manager;
+  SsdAccessor* ssd_accessor;  // 使用内存模拟 SSD
+
+  SsdFreeBlockManager* ssd_free_block_manager;
   void* inode_manager;
   void* ssa_manager;
   void* nvm_allocator;
-  void* nvm_accessor;
-  void* ssd_accessor;
 
   IMFS_directory_t* root_dir;
 
@@ -24,7 +26,7 @@ typedef struct MixFsInfo {
 
 extern MixFsInfo* g_mix_fs_info;
 
-int InitMixFsInfo(MixFsInfo* this);
+MixFsInfo* InitMixFsInfo(void);
 
 void MixfsLockInit(MixFsInfo* this);
 void MixfsLock(MixFsInfo* this);
