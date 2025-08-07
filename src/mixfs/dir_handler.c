@@ -33,20 +33,20 @@ rtems_MixFS_dir_open(rtems_libio_t *iop, const char *path, int oflag, mode_t mod
 
   dinode = MIXFS_GET_DINODE_PTR(ino);
   if (dinode == NULL) {
-    // This case should ideally not happen if ino is valid
+    // 如果ino有效，理想状态下不会发生这种情况
     MixfsUnlock(fs);
     errno = EIO;
     return -1;
   }
   
   if (!S_ISDIR(dinode->inode_head.mode)) {
-      // If not a directory, unlock and return an error.
+      // 如果不是目录，解锁并设置错误号
       MixfsUnlock(fs);
       errno = ENOTDIR;
       return -1;
     }
 
-  // dinode->inode_head.reference_count++; 
+  dinode->inode_head.reference_count++; 
   iop->offset = 0;
 
   MixfsUnlock(fs);

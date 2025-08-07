@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <rtems/bdbuf.h>
 #include <fcntl.h>
+#include <time.h>
 
 
 #include "hashtable.h"
@@ -14,14 +15,15 @@
 
 #define MAX_MAPPING_TABLE_SIZE 50
 
-#define F_INODE_SIZE 4096
+#define F_INODE_SIZE 512
+#define D_INODE_SIZE 4096
 #define F_INODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_inode_head_t))
 
 
 /**
  * The time in the file system.
  */
-typedef uint32_t mixfs_time;
+typedef uint64_t mixfs_time;
 
 
 typedef struct mixfs_inode_head_t{
@@ -170,6 +172,42 @@ static inline uint16_t mixfs_get_fnode_mode(mixfs_finode_t *fnode_ptr){
 }
 
 
+// 设置inode 访问，修改，状态更新 时间的函数（秒级）
+static inline void mixfs_node_set_atime(mixfs_inode_head_t* node_head){
+  struct timespec ts;
+  rtems_clock_get_realtime(&ts);
+  node_head->atime = (mixfs_time)ts.tv_sec;
+}
+
+static inline void mixfs_node_set_ctime(mixfs_inode_head_t* node_head){
+  struct timespec ts;
+  rtems_clock_get_realtime(&ts);
+  node_head->ctime = (mixfs_time)ts.tv_sec;
+}
+
+static inline void mixfs_node_set_mtime(mixfs_inode_head_t* node_head){
+  struct timespec ts;
+  rtems_clock_get_realtime(&ts);
+  node_head->mtime = (mixfs_time)ts.tv_sec;
+}
+
+static inline void mixfs_node_set_ctime_mtime(mixfs_inode_head_t* node_head){
+  struct timespec ts;
+  rtems_clock_get_realtime(&ts);
+  node_head->ctime = (mixfs_time)ts.tv_sec;
+  node_head->mtime = (mixfs_time)ts.tv_sec;
+}
+
+static inline void mixfs_node_set_atime_ctime_mtime(mixfs_inode_head_t* node_head){
+  struct timespec now;
+  rtems_clock_get_realtime(&now);
+  node_head->ctime = now.tv_sec;
+  node_head->mtime = now.tv_sec;
+  node_head->atime = now.tv_sec;
+}
+
+
+// 函数声明
 ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer, size_t count);
 void mixfs_dir_fstat(MixFsInfo *fs,  mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino);
 
@@ -181,5 +219,13 @@ int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off);
 int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen);
 int mixfs_fchomd(void* node, uint16_t mode);
 int mixfs_chown(void* dinode, uint32_t owner, uint32_t group);
+
+int mixfs_node_init(
+  mixfs_dinode_t* parant_node, 
+  mixfs_ino       ino, 
+  uint16_t        mode,   
+  const char      *name, 
+  size_t          namelen);
+
 
 #endif

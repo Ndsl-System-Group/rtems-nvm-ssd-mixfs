@@ -232,7 +232,7 @@ int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, si
 
 int mixfs_fchomd(void* node, uint16_t mode){
   if(!node){
-    printf( "mixfs_fchomd: invalid dinode pointer\n");
+    printf( "fchomd: invalid dinode pointer\n");
     errno = EINVAL;
     return -1;
   }
@@ -241,9 +241,7 @@ int mixfs_fchomd(void* node, uint16_t mode){
   node_head->mode = mode;
 
   // 最后修改 dinode 的时间
-  struct bintime bt;
-  rtems_clock_get_realtime_bintime(&bt);
-  node_head->ctime = bt.sec;
+  mixfs_node_set_ctime(node_head);
 
   return 0;
 }
@@ -262,11 +260,8 @@ int mixfs_chown(void* node, uint32_t owner, uint32_t group){
   node_head->std_gid = group;
 
   // 最后修改 dinode 的时间
-  struct bintime bt;
-  // _Timecounter_Getbintime( &now );
-  rtems_clock_get_realtime_bintime(&bt);
-  node_head->ctime = bt.sec;
-
+  mixfs_node_set_ctime(node_head);
+  
   return 0;
 }
 
@@ -287,4 +282,121 @@ int release_reference(void* node){
   }
   node_head->reference_count--;
   return 0;
+}
+
+
+static void mixfs_init_dinode(mixfs_dinode_t* dinode_ptr, uint16_t mode){
+  memset(dinode_ptr, 0, sizeof(mixfs_dinode_t));
+  dinode_ptr->inode_head.mode = mode;
+
+  dinode_ptr->inode_head.links = 1;  // "." 和 parent。rfs和imfs都写的1
+  dinode_ptr->inode_head.reference_count = 0;
+  dinode_ptr->inode_head.std_uid = geteuid();  //imfs使用getuid()，rfs使用geteuid ()
+  dinode_ptr->inode_head.std_gid = getegid();  //imfs使用getgid()，rfs使用getegid ()
+  dinode_ptr->inode_head.size = D_INODE_SIZE;  //TODO:待定
+
+  //获取当前时间
+  mixfs_node_set_atime_ctime_mtime(&dinode_ptr->inode_head);
+
+  create_hashtable(&dinode_ptr->hash_table);
+
+}
+
+
+static void mixfs_init_finode(mixfs_finode_t* finode_ptr, uint16_t mode){
+  memset(finode_ptr, 0, sizeof(mixfs_finode_t));
+  finode_ptr->inode_head.mode = mode;
+
+  finode_ptr->inode_head.links = 1; 
+  finode_ptr->inode_head.reference_count = 0;
+  finode_ptr->inode_head.std_uid = geteuid();  //imfs使用getuid()，rfs使用geteuid ()
+  finode_ptr->inode_head.std_gid = getegid();  //imfs使用getgid()，rfs使用getegid ()
+  finode_ptr->inode_head.size = D_INODE_SIZE;  //TODO:待定
+
+  //获取当前时间
+   mixfs_node_set_atime_ctime_mtime(&finode_ptr->inode_head);
+
+  // TODO: finode的私有数据初始化。比如说mapping table，data buffer
+}
+
+
+int mixfs_node_init(
+  mixfs_dinode_t* parant_node, 
+  mixfs_ino       ino, 
+  uint16_t        mode,   
+  const char      *name, 
+  size_t          namelen)
+  {
+  if(ino == EMPTY_INO || ino == DELETED_INO){
+    printf("mixfs_node_init: ino: %lu is invalid\n", ino);
+    errno = EINVAL;
+    return -1;
+  }
+
+  if(!parant_node){
+    printf("mixfs_node_init: parent_node ptr is NULL \n");
+    errno = EINVAL;
+    return -1;
+  }
+
+  if(!S_ISDIR(parant_node->inode_head.mode)){
+    printf("mixfs_node_init: parent_node is not dir\n");
+    errno = ENOTDIR;
+    return -1;
+  }
+
+  mixfs_ino parent_ino = MIXFS_GET_DINO_FROM_PTR(parant_node);
+
+  if(S_ISDIR(mode)){  // 初始化目录inode
+    mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(ino);
+
+    mixfs_init_dinode(dinode_ptr, mode);
+
+    // 向新的dinode里面添加2个目录项
+    int ret=insert(&dinode_ptr->hash_table, ".", strlen("."), ino, S_IFDIR);
+    if (!ret)
+      ret=insert(&dinode_ptr->hash_table, "..", strlen(".."), parent_ino, S_IFDIR);
+    if(ret){ //两个有一个不成功
+      errno = EIO;
+      return -1;
+    }
+
+    // 向父目录里面添加我们刚刚创建的dinode目录项
+    ret= insert(&parant_node->hash_table, name, namelen, ino, S_IFDIR);
+    if(ret){
+      errno = EIO;
+      return -1;
+    }
+
+    // 父目录的links++
+    parant_node->inode_head.links++;
+
+    // 更新父目录的时间
+    mixfs_node_set_ctime_mtime(&parant_node->inode_head);
+    return 0;
+
+  }
+  else if(S_ISREG(mode)){ //初始化文件inode
+    mixfs_finode_t* fnode_ptr = MIXFS_GET_FINODE_PTR(ino);
+
+    mixfs_init_finode(fnode_ptr, mode);
+
+    // 向父目录里面添加我们刚刚创建的dinode目录项
+    int ret= insert(&parant_node->hash_table, name, namelen, ino, S_IFREG);
+    if(ret){
+      errno = EIO;
+      return -1;
+    }
+
+    // 父目录的links++
+    parant_node->inode_head.links++;
+
+    // 更新父目录的时间
+    mixfs_node_set_ctime_mtime(&parant_node->inode_head);
+    return 0;
+  }
+  else{
+    errno = EINVAL;
+    return -1;
+  }
 }
