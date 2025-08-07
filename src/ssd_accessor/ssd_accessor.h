@@ -10,6 +10,8 @@ typedef struct SsdAccessor {
   bool valid;
 } SsdAccessor;
 
+// TODO(): 写延迟，将写请求堆积一下（系统对块设备本来有没有这种优化？）
+
 // ****************************** Public API ******************************
 
 // ssd_length: 0 表示使用默认值 256 MB

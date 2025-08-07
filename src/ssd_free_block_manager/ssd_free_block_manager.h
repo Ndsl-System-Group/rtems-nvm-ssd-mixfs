@@ -1,15 +1,17 @@
 #pragma once
 
+#include <pthread.h>
 #include <stdbool.h>
 
 #include "tools/interval_list.h"
 
 typedef struct SsdFreeBlockManager {
-  bool valid;
-  IntervalList free_interval_list_head;
   uint32_t ssd_block_num;
   uint32_t ssd_free_block_num;
   uint32_t alloc_ptr;
+  IntervalList free_interval_list;
+  pthread_mutex_t lock;
+  bool valid;
 } SsdFreeBlockManager;
 
 // ****************************** Public API ******************************
