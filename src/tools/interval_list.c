@@ -10,7 +10,46 @@
   ((type *)((char *)(ptr) - offsetof(type, member)))
 #endif
 
+/**
+ * 区间链表当前实现的缺陷：
+ * 1) set 不会进行自动合并。
+ *    对于 SSD 空闲块管理来说可以接受：因为只有在申请块的时候，
+ *    才会使用 set 将区间缩小，不会触发区间合并，
+ *    且在缩小区间时，需严格按照设置 start 再 end 的顺序。
+ */
+
 // ****************************** Private API ******************************
+
+void MergeIntervalNode(IntervalList *interval_list,
+                       IntervalNode *interval_node) {
+  if (interval_node == NULL) {
+    return;
+  }
+
+  uint32_t interval_node_start = GetIntervalStart(interval_node);
+  uint32_t interval_node_end = GetIntervalEnd(interval_node);
+  uint32_t new_start = interval_node_start;
+  uint32_t new_end = interval_node_end;
+
+  IntervalNode *prev_interval_node = PrevIntervalNode(interval_node);
+  if (prev_interval_node != &interval_list->head_node &&
+      GetIntervalEnd(prev_interval_node) + 1 == interval_node_start) {
+    new_start = GetIntervalStart(prev_interval_node);
+    DelIntervalNode(prev_interval_node);
+  }
+
+  IntervalNode *next_interval_node = NextIntervalNode(interval_node);
+  if (next_interval_node != &interval_list->head_node &&
+      GetIntervalStart(next_interval_node) - 1 == interval_node_end) {
+    new_end = GetIntervalEnd(next_interval_node);
+    DelIntervalNode(next_interval_node);
+  }
+
+  SetIntervalStart(interval_node, new_start);
+  SetIntervalEnd(interval_node, new_end);
+}
+
+// ****************************** Public API ******************************
 
 int InitIntervalList(IntervalList *interval_list) {
   if (interval_list == NULL) {
@@ -37,48 +76,20 @@ void DestroyIntervalList(IntervalList *interval_list) {
     DelIntervalNode(current_interval_node);
     current_interval_node = next_interval_node;
   }
-  free(interval_list);
 };
 
-void MergeIntervalNode(IntervalList *interval_list,
-                       IntervalNode *interval_node) {
-  if (interval_node == NULL) {
-    return;
-  }
-
-  uint32_t interval_node_start = GetIntervalStart(interval_node);
-  uint32_t interval_node_end = GetIntervalEnd(interval_node);
-
-  IntervalNode *prev_interval_node = PrevIntervalNode(interval_node);
-  if (prev_interval_node != &interval_list->head_node &&
-      GetIntervalEnd(prev_interval_node) + 1 == interval_node_start) {
-    uint32_t new_start = GetIntervalStart(prev_interval_node);
-    DelIntervalNode(prev_interval_node);
-    SetIntervalStart(interval_list, interval_node, new_start);
-    SetIntervalEnd(interval_list, interval_node, interval_node_end);
-  }
-
-  IntervalNode *next_interval_node = NextIntervalNode(interval_node);
-  if (next_interval_node != &interval_list->head_node &&
-      GetIntervalStart(next_interval_node) - 1 == interval_node_end) {
-    uint32_t new_end = GetIntervalEnd(next_interval_node);
-    DelIntervalNode(next_interval_node);
-    SetIntervalEnd(interval_list, interval_node, new_end);
-    SetIntervalStart(interval_list, interval_node, interval_node_start);
-  }
+IntervalNode *GetIntervalListHead(IntervalList *interval_list) {
+  return &interval_list->head_node;
 }
 
-// ****************************** Public API ******************************
-
-IntervalNode *AllocIntervalNode(IntervalList *interval_list, uint32_t start,
-                                uint32_t length) {
-  if (interval_list == NULL) {
+IntervalNode *AllocIntervalNode(uint32_t start, uint32_t length) {
+  IntervalNode *interval_node = malloc(sizeof(IntervalNode));
+  if (interval_node == NULL) {
     return NULL;
   }
-
-  IntervalNode *interval_node = malloc(sizeof(IntervalNode));
   interval_node->start = start;
   interval_node->length = length;
+  ListInit(&interval_node->list_node);
   return interval_node;
 };
 
@@ -86,6 +97,7 @@ void DelIntervalNode(IntervalNode *interval_node) {
   if (interval_node == NULL) {
     return;
   }
+
   ListDel(&interval_node->list_node);
   free(interval_node);
 };
@@ -143,26 +155,25 @@ void SetIntervalLength(IntervalNode *interval_node, uint32_t new_length) {
   interval_node->length = new_length;
 }
 
-void SetIntervalStart(IntervalList *interval_list, IntervalNode *interval_node,
-                      uint32_t new_start) {
+void SetIntervalStart(IntervalNode *interval_node, uint32_t new_start) {
   if (interval_node == NULL) {
     return;
   }
   interval_node->start = new_start;
-  MergeIntervalNode(interval_list, interval_node);
 };
 
-void SetIntervalEnd(IntervalList *interval_list, IntervalNode *interval_node,
-                    uint32_t new_end) {
+void SetIntervalEnd(IntervalNode *interval_node, uint32_t new_end) {
   if (interval_node == NULL) {
     return;
   }
 
-  uint32_t end = GetIntervalEnd(interval_node);
-  int end_distance = new_end - end;
-  uint32_t new_length = GetIntervalLength(interval_node) + end_distance;
+  uint32_t start = GetIntervalStart(interval_node);
+  uint32_t new_length = new_end - start + 1;
+  if (new_end < start) {
+    new_length = 0;
+  }
+
   SetIntervalLength(interval_node, new_length);
-  MergeIntervalNode(interval_list, interval_node);
 };
 
 uint32_t GetIntervalLength(IntervalNode *interval_node) {

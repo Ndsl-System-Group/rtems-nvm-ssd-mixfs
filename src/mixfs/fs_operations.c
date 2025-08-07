@@ -2,8 +2,8 @@
 
 #include <stdbool.h>
 
-#include "node/inode.h"
 #include "mixfs.h"
+#include "node/inode.h"
 
 // ****************************** Private API ******************************
 
@@ -93,7 +93,7 @@ int MixFsMknod(const rtems_filesystem_location_info_t *parentloc,
   // goto fail_alloc_node
 
   // TODO(): node 初始化
-  // int ret = init_node(node_manager, node, name, mode);
+  // int ret = init_node(node, name, mode);
   // goto fail_init_node
 
   // TODO(): 在父节点上添加一个条目

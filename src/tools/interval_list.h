@@ -22,8 +22,9 @@ int InitIntervalList(IntervalList *interval_list);
 
 void DestroyIntervalList(IntervalList *interval_list);
 
-IntervalNode *AllocIntervalNode(IntervalList *interval_list, uint32_t start,
-                                uint32_t length);
+IntervalNode *GetIntervalListHead(IntervalList *interval_list);
+
+IntervalNode *AllocIntervalNode(uint32_t start, uint32_t length);
 
 void DelIntervalNode(IntervalNode *interval_node);
 
@@ -41,11 +42,9 @@ int AddBeforeIntervalNode(IntervalList *interval_list,
                           IntervalNode *interval_node,
                           IntervalNode *new_interval_node);
 
-void SetIntervalStart(IntervalList *interval_list, IntervalNode *interval_node,
-                      uint32_t new_start);
+void SetIntervalStart(IntervalNode *interval_node, uint32_t new_start);
 
-void SetIntervalEnd(IntervalList *interval_list, IntervalNode *interval_node,
-                    uint32_t new_end);
+void SetIntervalEnd(IntervalNode *interval_node, uint32_t new_end);
 
 uint32_t GetIntervalLength(IntervalNode *interval_node);
 
