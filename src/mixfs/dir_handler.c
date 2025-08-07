@@ -24,7 +24,7 @@
 int 
 rtems_MixFS_dir_open(rtems_libio_t *iop, const char *path, int oflag, mode_t mode)
 {
-  MixFsInfo *fs =MIXFS_GET_FSINFO_STRUCTURE(&iop->pathinfo);
+  MixFsInfo *fs = MIXFS_GET_FSINFO_STRUCTURE(&iop->pathinfo);
   mixfs_ino ino = MIXFS_GET_IOP_INO(iop);
 
   mixfs_dinode_t *dinode;
@@ -62,8 +62,27 @@ rtems_MixFS_dir_open(rtems_libio_t *iop, const char *path, int oflag, mode_t mod
 static int 
 rtems_MixFS_dir_close(rtems_libio_t *iop)
 {
+  MixFsInfo *fs = MIXFS_GET_FSINFO_STRUCTURE(&iop->pathinfo);
+  mixfs_ino ino = MIXFS_GET_IOP_INO(iop);
 
-    return 0;
+  mixfs_dinode_t *dinode;
+
+  MixfsLock(fs);
+
+  dinode = MIXFS_GET_DINODE_PTR(ino);
+  if (dinode == NULL) {
+    // 如果ino有效，理想状态下不会发生这种情况
+    MixfsUnlock(fs);
+    errno = EIO;
+    return -1;
+  }
+
+  if(dinode->inode_head.reference_count){
+    dinode->inode_head.reference_count--;
+  }
+
+  MixfsUnlock(fs);
+  return 0;
 }
 
 /**
