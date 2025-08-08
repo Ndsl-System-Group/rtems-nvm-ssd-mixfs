@@ -15,7 +15,7 @@
 
 #define MAX_MAPPING_TABLE_SIZE 50
 
-#define F_INODE_SIZE 512
+#define F_INODE_SIZE 1024
 #define D_INODE_SIZE 4096
 #define F_INODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_inode_head_t))
 
@@ -191,10 +191,10 @@ static inline void mixfs_node_set_mtime(mixfs_inode_head_t* node_head){
   node_head->mtime = (mixfs_time)ts.tv_sec;
 }
 
-static inline void mixfs_node_set_ctime_mtime(mixfs_inode_head_t* node_head){
+static inline void mixfs_node_set_atime_mtime(mixfs_inode_head_t* node_head){
   struct timespec ts;
   rtems_clock_get_realtime(&ts);
-  node_head->ctime = (mixfs_time)ts.tv_sec;
+  node_head->atime = (mixfs_time)ts.tv_sec;
   node_head->mtime = (mixfs_time)ts.tv_sec;
 }
 
@@ -218,11 +218,12 @@ bool check_flag(mixfs_dinode_t* dinode, uint16_t flags);
 int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off);
 int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen);
 int mixfs_fchomd(void* node, uint16_t mode);
-int mixfs_chown(void* dinode, uint32_t owner, uint32_t group);
+int mixfs_chown(void* node, uint32_t owner, uint32_t group);
+int release_reference(void* node);
 
 int mixfs_node_init(
   mixfs_dinode_t* parant_node, 
-  mixfs_ino       ino, 
+  mixfs_ino       *sub_ino, 
   uint16_t        mode,   
   const char      *name, 
   size_t          namelen);
