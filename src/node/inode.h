@@ -12,13 +12,17 @@
 
 #include "hashtable.h"
 #include "mixfs/mixfs.h"
+#include "file_block/file_block_pos.h"
 
 #define MAX_MAPPING_TABLE_SIZE 50
 
 #define F_INODE_SIZE 1024
 #define D_INODE_SIZE 4096
-#define F_INODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_inode_head_t))
 
+#define FIRST_FINODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_inode_head_t) - sizeof(mixfs_finode_t*))
+#define FINODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_finode_t*))
+#define FIRST_FINODE_TABLE_SIZE (FIRST_FINODE_BUFFER_SIZE / sizeof(uint32_t))
+#define FINODE_TABLE_SIZE (FINODE_BUFFER_SIZE / sizeof(uint32_t))
 
 /**
  * The time in the file system.
@@ -73,15 +77,20 @@ typedef struct mixfs_file_inode_t
   mixfs_inode_head_t inode_head;
   union
   {
-    // FileMapping数组
-    file_mapping_table_t mapping_table; // 文件映射表，包含多个 MapEntry_t 结构体的数组和计数器
+    mixfs_file_block_no mapping_table[FIRST_FINODE_TABLE_SIZE];
     // 小文件直接存放数据
-    char data_buffer[F_INODE_BUFFER_SIZE]; // 数据缓冲区，用于存储小文件的数据
-
+    char data_buffer[FIRST_FINODE_BUFFER_SIZE]; // 数据缓冲区，用于存储小文件的数据
   }data;
 
 } mixfs_finode_t;
 
+typedef struct mixfs_finode
+{
+  mixfs_finode_b* next;
+
+  mixfs_file_block_no mapping_table[FINODE_TABLE_SIZE];
+
+}mixfs_finode_b;
 
 
 /**
@@ -108,7 +117,7 @@ typedef struct mixfs_dir_inode_t
  /* Return the file system structure given a path location.
  *
  * @param[in] _loc is a pointer to the path location.
- * @return mixfs_file_system_t*
+ * @return MixFsInfo*
  */
 #define MIXFS_GET_FSINFO_STRUCTURE(_loc) \
   ((MixFsInfo*)((_loc)->mt_entry->fs_info))
