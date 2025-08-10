@@ -13,4 +13,4 @@ typedef struct CheckPoint {
 
 // ****************************** Public API ******************************
 
-CheckPoint* InitCheckPoint(void);
+CheckPoint* InitCheckPoint(NvmAllocator* nvm_allcoator);

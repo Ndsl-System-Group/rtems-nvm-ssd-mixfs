@@ -12,4 +12,4 @@ typedef struct InodeSection {
 
 // ****************************** Public API ******************************
 
-InodeSection *InitInodeSection(uint32_t size);
+InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size);

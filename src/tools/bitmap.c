@@ -42,12 +42,12 @@ BitMap *AllocBitMap(uint64_t size) {
   return bit_map;
 }
 
-BitMap *InitBitMapInNvm(uint64_t size) {
+BitMap *InitBitMapInNvm(NvmAllocator *nvm_allcoator, uint64_t size) {
   if (size == 0) {
     return NULL;
   }
 
-  BitMap *bit_map = NvmAlloc(sizeof(BitMap));
+  BitMap *bit_map = NvmAlloc(nvm_allcoator, sizeof(BitMap));
   if (bit_map == NULL) {
     return NULL;
   }

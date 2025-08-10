@@ -9,55 +9,54 @@
 #include "super_block.h"
 
 int main() {
-  int ret;
   int total_ssd_blocks = kSsdSize / kSsdBlockSize;
   void *nvm_base_ptr =
       (void *)kNvmBasePtr;  // NOLINT(performance-no-int-to-ptr)
 
-  ret = InitNvmAllocator(nvm_base_ptr, kNvmSize);
-  if (ret != 0) {
-    fprintf(stderr, "Failed to initialize NVM: %d\n", ret);
+  NvmAllocator *nvm_allcoator = InitNvmAllocator(nvm_base_ptr, kNvmSize);
+  if (nvm_allcoator == NULL) {
+    fprintf(stderr, "Failed to initialize NvmAllocator\n");
     goto fail_all;
   }
 
-  SuperBlock *super_block_ptr = AllocSuperBlock();
+  SuperBlock *super_block_ptr = AllocSuperBlock(nvm_allcoator);
   if (super_block_ptr == NULL) {
     fprintf(stderr, "Failed to alloc SuperBlock\n");
     goto fail_all;
   }
 
-  CheckPoint *check_point_ptr = InitCheckPoint();
+  CheckPoint *check_point_ptr = InitCheckPoint(nvm_allcoator);
   if (check_point_ptr == NULL) {
     fprintf(stderr, "Failed to initialize CheckPoint\n");
     goto fail_all;
   }
 
-  Sit *sit_ptr = InitSit(total_ssd_blocks);
+  Sit *sit_ptr = InitSit(nvm_allcoator, total_ssd_blocks);
   if (sit_ptr == NULL) {
     fprintf(stderr, "Failed to initialize SIT\n");
     goto fail_all;
   }
 
-  Ssa *ssa_ptr = InitSsa(total_ssd_blocks);
+  Ssa *ssa_ptr = InitSsa(nvm_allcoator, total_ssd_blocks);
   if (ssa_ptr == NULL) {
     fprintf(stderr, "Failed to initialize SSA\n");
     goto fail_all;
   }
 
-  InodeSection *inode_section_ptr = InitInodeSection(total_ssd_blocks);
+  InodeSection *inode_section_ptr =
+      InitInodeSection(nvm_allcoator, total_ssd_blocks);
   if (inode_section_ptr == NULL) {
     fprintf(stderr, "Failed to initialize InodeSection\n");
     goto fail_all;
   }
 
-  uint32_t check_point_offset = PtrToOffset(check_point_ptr);
-  uint32_t sit_offset = PtrToOffset(sit_ptr);
-  uint32_t ssa_offset = PtrToOffset(ssa_ptr);
-  uint32_t inode_section_offset = PtrToOffset(inode_section_ptr);
-  super_block_ptr =
-      InitSuperBlock(total_ssd_blocks, check_point_offset, sit_offset,
-                     ssa_offset, inode_section_offset);
-  if (super_block_ptr == NULL) {
+  uint32_t check_point_offset = PtrToOffset(nvm_allcoator, check_point_ptr);
+  uint32_t sit_offset = PtrToOffset(nvm_allcoator, sit_ptr);
+  uint32_t ssa_offset = PtrToOffset(nvm_allcoator, ssa_ptr);
+  uint32_t inode_section_offset = PtrToOffset(nvm_allcoator, inode_section_ptr);
+  int ret = InitSuperBlock(nvm_allcoator, total_ssd_blocks, check_point_offset,
+                           sit_offset, ssa_offset, inode_section_offset);
+  if (ret != 0) {
     fprintf(stderr, "Failed to initialize super block\n");
     goto fail_all;
   }
@@ -65,7 +64,7 @@ int main() {
   return 0;
 
 fail_all:
-  NvmClear();
-  FreeNvmAllocator();
+  NvmClear(nvm_allcoator);
+  FreeNvmAllocator(nvm_allcoator);
   return ret;
 }
