@@ -13,7 +13,7 @@ typedef struct IntervalNode {
 
 typedef struct IntervalList {
   IntervalNode head_node;
-  uint64_t total_nodes;
+  uint64_t total_nodes;  // TODO(): 暂时还未使用
 } IntervalList;
 
 // ****************************** Public API ******************************

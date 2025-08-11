@@ -2,12 +2,12 @@
 
 #include <malloc.h>
 
-#include "nvm_malloc.h"
+#include "nvm_malloc/NvmAllocator.h"
 
 static const uint32_t kFileNodeSize = 1024;
 static const uint32_t kDirNodeSize = 4096;
 
-NodeManager* AllocNodeManager(void) {
+NodeManager* InitNodeManager(void) {
   NodeManager* node_id_manager = calloc(1, sizeof(NodeManager));
   if (node_id_manager == NULL) {
     return NULL;

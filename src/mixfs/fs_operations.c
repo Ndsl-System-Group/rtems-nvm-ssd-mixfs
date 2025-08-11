@@ -200,8 +200,6 @@ int MixfsUtimens(const rtems_filesystem_location_info_t *loc,
   IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
   // int ret = Utime(node, *times);
   // return ret;
-
-  
 }
 
 // TODO(): 符号链接(软链接，注意跟硬链接的区别)

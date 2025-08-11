@@ -10,6 +10,8 @@ typedef struct BitMap {
   // rtems_recursive_mutex lock;
 } BitMap;
 
+const static uint8_t kBitsPerWord = sizeof(uint64_t) * CHAR_BIT;
+
 // ****************************** Public API ******************************
 
 BitMap *AllocBitMap(NvmAllocator *nvm_allcoator, uint64_t size);
@@ -21,3 +23,7 @@ int SetBit(BitMap *this, uint64_t bit);
 int ClearBit(BitMap *this, uint64_t bit);
 
 int GetBit(BitMap *this, uint64_t bit);
+
+uint64_t GetWord(BitMap *this, uint8_t word_index);
+
+uint64_t GetBitMapSize(BitMap *this);

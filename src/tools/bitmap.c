@@ -8,8 +8,6 @@
 
 // ****************************** Private API ******************************
 
-const static uint8_t kBitsPerWord = sizeof(uint64_t) * CHAR_BIT;
-
 inline uint64_t WordIndex(uint64_t bit) { return bit / kBitsPerWord; };
 inline uint8_t BitOffset(uint64_t bit) { return bit % kBitsPerWord; };
 
@@ -81,3 +79,19 @@ int GetBit(BitMap *this, uint64_t bit) {
 
   return (this->word[word_index] & (1UL << bit_offset)) != 0;
 }
+
+uint64_t GetWord(BitMap *this, uint8_t word_index) {
+  if (this == NULL || (word_index + 1) * kBitsPerWord > this->size) {
+    return 0;
+  }
+
+  return this->word[word_index];
+};
+
+uint64_t GetBitMapSize(BitMap *this) {
+  if (this == NULL) {
+    return 0;
+  }
+
+  return this->size;
+};
