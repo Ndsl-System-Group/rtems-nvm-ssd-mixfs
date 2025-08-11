@@ -4,10 +4,11 @@
 #include <stdio.h>
 
 #include "node/inode.h"
+#include "nvm_allocator/nvm_allocator.h"
 
 typedef struct InodeSection {
-  mixfs_inode_head_t *inode_area;  // TODO(): uint8_t --> inode
   uint32_t size;
+  uint64_t inode_area_offset;  // TODO(): uint8_t --> inode
 } InodeSection;
 
 // ****************************** Public API ******************************

@@ -19,11 +19,7 @@ InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size) {
   }
 
   // ? 此时申请一个根目录节点或是延后到挂载的时候
-  inode_section->inode_area = NvmCurrentAddress(nvm_allcoator);
-  if (inode_section->inode_area == NULL) {
-    return NULL;
-  }
-
+  inode_section->inode_area_offset = NvmCurrentOffset(nvm_allcoator);
   inode_section->size = size;
 
   return inode_section;

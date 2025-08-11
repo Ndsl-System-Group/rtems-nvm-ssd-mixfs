@@ -7,7 +7,7 @@
 static const uint32_t kFileNodeSize = 1024;
 static const uint32_t kDirNodeSize = 4096;
 
-NodeManager* InitNodeIDManager(void) {
+NodeManager* AllocNodeIDManager(void) {
   NodeManager* node_id_manager = calloc(1, sizeof(NodeManager));
   if (node_id_manager == NULL) {
     return NULL;

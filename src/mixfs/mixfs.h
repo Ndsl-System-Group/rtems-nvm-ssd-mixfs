@@ -5,6 +5,7 @@
 #include <rtems/imfsimpl.h>
 
 #include "mkfs_tools/super_block.h"
+#include "node_manager/node_manager.h"
 #include "ssd_accessor/ssd_accessor.h"
 #include "ssd_free_block_manager/ssd_free_block_manager.h"
 
@@ -17,7 +18,7 @@ typedef struct MixFsInfo {
   SsdAccessor* ssd_accessor;  // 使用内存模拟 SSD
 
   SsdFreeBlockManager* ssd_free_block_manager;
-  void* inode_manager;
+  NodeManager* inode_manager;
   void* ssa_manager;
   void* nvm_allocator;
 

@@ -5,17 +5,14 @@
 #include <stdint.h>
 
 typedef struct BitMap {
-  uint32_t *word;
   uint64_t size;
-  uint8_t bits_per_word;
+  uint64_t word[];  //? 柔性数组
   // rtems_recursive_mutex lock;
 } BitMap;
 
 // ****************************** Public API ******************************
 
-BitMap *AllocBitMap(uint64_t size);
-
-BitMap *InitBitMapInNvm(NvmAllocator *nvm_allcoator, uint64_t size);
+BitMap *AllocBitMap(NvmAllocator *nvm_allcoator, uint64_t size);
 
 void DestroyBitMap(BitMap *this);
 

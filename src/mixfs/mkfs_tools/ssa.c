@@ -12,15 +12,15 @@ Ssa *InitSsa(NvmAllocator *nvm_allcoator, uint32_t total_ssd_blocks) {
     return NULL;
   }
 
-  Ssa *ssa = NvmAlloc(nvm_allcoator, sizeof(Ssa));
-  if (ssa == NULL) {
-    return NULL;
+  size_t total_alloc_size = sizeof(Ssa) + (total_ssd_blocks * sizeof(SsaEntry));
+
+  Ssa *ssa = NULL;
+  if (nvm_allcoator == NULL) {
+    ssa = calloc(1, total_alloc_size);
+  } else {
+    ssa = NvmAlloc(nvm_allcoator, total_alloc_size);
   }
-  ssa->ssa_array_ptr =
-      NvmAlloc(nvm_allcoator, total_ssd_blocks * sizeof(SsaEntry));
-  if (ssa->ssa_array_ptr == NULL) {
-    return NULL;
-  }
+
   ssa->size = total_ssd_blocks;
 
   return ssa;

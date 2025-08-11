@@ -22,7 +22,7 @@ MixFsInfo* InitMixFsInfo(void) {
   mix_fs_info->super_block = super_block_ptr;
   mix_fs_info->device_id = 0;
 
-  SsdAccessor* ssd_accessor = InitSsdAccessor(ssd_base_ptr, kSsdSize);
+  SsdAccessor* ssd_accessor = InitSsdAccessor(ssd_base_ptr, kSsdLength);
   if (ssd_accessor == NULL) {
     printf("fail to init SsaAccessor\n");
     goto fail;
@@ -30,13 +30,11 @@ MixFsInfo* InitMixFsInfo(void) {
   mix_fs_info->ssd_accessor = ssd_accessor;
 
   mix_fs_info->ssd_free_block_manager =
-      InitSsdFreeBlockManager(kSsdSize / kSsdBlockSize);
+      InitSsdFreeBlockManager(kSsdLength / kSsdBlockSize);
 
   // TODO(): Inode 管理器 和 ssa 需要扫描 SIT + SSA
-  // InodeManager inode_manager = NULL;
-  // InitInodeManager(inode_manager, g_mix_fs_info->super_block->sit_offset,
-  // g_mix_fs_info->super_block->ssa_offset);
-  // g_mix_fs_info->inode_manager = inode_manager;
+  NodeManager* inode_manager = AllocNodeIDManager();
+  mix_fs_info->inode_manager = inode_manager;
 
   // SsaManager ssa_manager = NULL;
   // InitSsaManager(ssa_manager, g_mix_fs_info->super_block->sit_offset,

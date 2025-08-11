@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "nvm_allocator/nvm_allocator.h"
+
 static const uint32_t kSuperBlockMagic = 0x12345678;
 
 typedef struct SuperBlock {

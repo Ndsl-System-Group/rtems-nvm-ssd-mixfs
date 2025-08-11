@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "nvm_allocator/nvm_allocator.h"
+
 typedef struct SsaEntry {
   bool valid;
   uint32_t inode_index;
@@ -10,8 +12,8 @@ typedef struct SsaEntry {
 } SsaEntry;
 
 typedef struct Ssa {
-  SsaEntry *ssa_array_ptr;  // SSA 下标是 SSD 块号
   uint32_t size;
+  SsaEntry ssa_array_ptr[];  // SSA 下标是 SSD 块号
 } Ssa;
 
 // ****************************** Public API ******************************

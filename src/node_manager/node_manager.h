@@ -16,7 +16,7 @@ typedef struct NodeManager {
   bool valid;
 } NodeManager;
 
-NodeManager* InitNodeIDManager(void);
+NodeManager* AllocNodeIDManager(void);
 
 void DestoryNodeIDManager(NodeManager* this);
 

@@ -18,6 +18,7 @@ NvmAllocator *InitNvmAllocator(void *nvm_address, size_t nvm_length) {
     return NULL;
   }
 
+  // TODO(): 使用内存模拟
   if (nvm_address == NULL) {
     nvm_address = calloc(1, nvm_length);
   } else {
@@ -38,14 +39,11 @@ void FreeNvmAllocator(NvmAllocator *this) {
     return;
   }
 
+  free(this->base_address);  // TODO(): 释放模拟内存
   free(this);
 }
 
-void *NvmCurrentAddress(NvmAllocator *this) {
-  void *allocated_address = (char *)this->base_address + this->current_offset;
-
-  return allocated_address;
-};
+uint64_t NvmCurrentOffset(NvmAllocator *this) { return this->current_offset; };
 
 void *NvmAlloc(NvmAllocator *this, size_t size) {
   if (this == NULL || this->valid == false) {
@@ -57,7 +55,7 @@ void *NvmAlloc(NvmAllocator *this, size_t size) {
     return NULL;
   }
 
-  void *allocated_address = NvmCurrentAddress(this);
+  void *allocated_address = this->base_address + this->current_offset;
   this->current_offset += size;
 
   return allocated_address;
@@ -72,8 +70,6 @@ void NvmClear(NvmAllocator *this) {
   memset(this->base_address, 0, this->total_size);
   this->current_offset = 0;
 }
-
-// ****************************** Private API ******************************
 
 size_t PtrToOffset(NvmAllocator *this, void *ptr) {
   if (this == NULL || this->valid == false) {
