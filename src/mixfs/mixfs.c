@@ -21,6 +21,7 @@ MixFsInfo* InitMixFsInfo(void) {
 
   mix_fs_info->super_block = super_block_ptr;
   mix_fs_info->device_id = 0;
+  mix_fs_info->device = -1;
 
   SsdAccessor* ssd_accessor = InitSsdAccessor(ssd_base_ptr, kSsdLength);
   if (ssd_accessor == NULL) {
@@ -29,17 +30,20 @@ MixFsInfo* InitMixFsInfo(void) {
   }
   mix_fs_info->ssd_accessor = ssd_accessor;
 
-  mix_fs_info->ssd_free_block_manager =
+  SsdFreeBlockManager* ssd_free_block_manager =
       InitSsdFreeBlockManager(kSsdLength / kSsdBlockSize);
+  if (ssd_accessor == NULL) {
+    printf("fail to init SsdFreeBlockManager\n");
+    goto fail;
+  }
+  mix_fs_info->ssd_free_block_manager = ssd_free_block_manager;
 
-  // TODO(): Inode 管理器 和 ssa 需要扫描 SIT + SSA
-  NodeManager* inode_manager = AllocNodeIDManager();
+  NodeManager* inode_manager = AllocNodeManager();
   mix_fs_info->inode_manager = inode_manager;
 
-  // SsaManager ssa_manager = NULL;
-  // InitSsaManager(ssa_manager, g_mix_fs_info->super_block->sit_offset,
-  // g_mix_fs_info->super_block->ssa_offset);
-  // g_mix_fs_info->ssa_manager = ssa_manager;
+  // TODO(): ssa 需要扫描 SIT + SSA
+  Ssa* ssa = InitSsa(NULL, mix_fs_info->super_block->ssd_total_blocks);
+  mix_fs_info->ssa = ssa;
 
   // TODO(): 初始化堆分配器(需要配置信息)
   // Allocator *allocator = NULL;
@@ -51,7 +55,18 @@ MixFsInfo* InitMixFsInfo(void) {
 
   MixfsLockInit(mix_fs_info);
 
-// this = g_mix_fs_info;
+  if (mix_fs_info->super_block->safety_info) {
+    // TODO(): 从 SIT 构建 ssd_free_block_manager(扫描位图)
+    // Sit* sit = OffsetToPTr(nvm_accessor,
+    // mix_fs_info->super_block->sit_offset);
+    // TODO(): 从 SSA 构建 ssa
+  } else {
+    // TODO(): 从 InodeSection 构建 ssd_free_block_manager(从根目录遍历)
+    // InodeSection* inode_section = OffsetToPTr(nvm_accessor,
+    // mix_fs_info->super_block->inode_section_offset);
+    // TODO(): 从 InodeSection 构建 ssa
+  }
+
 fail:
 }
 

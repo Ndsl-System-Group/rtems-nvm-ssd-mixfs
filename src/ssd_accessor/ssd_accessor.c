@@ -9,8 +9,6 @@
 
 #include "const_def.h"
 
-static const uint32_t kDefaultSsdLength = 256 * 1024 * 1024;
-
 // ****************************** Private API ******************************
 
 void* BlkIdToVirtualAddress(SsdAccessor* this, uint32_t blk_id) {
@@ -39,19 +37,18 @@ SsdAccessor* InitSsdAccessor(void* ssd_base_address, uint32_t ssd_length) {
   if (ssd_accessor == NULL) {
     return NULL;
   }
-  uint32_t final_ssd_length =
-      (ssd_length == 0 ? kDefaultSsdLength : ssd_length);
 
+  uint32_t final_ssd_length = (ssd_length == 0 ? kSsdLength : ssd_length);
   void* final_ssd_base_address = (ssd_base_address == NULL)
                                      ? calloc(1, final_ssd_length)
                                      : ssd_base_address;
   if (final_ssd_base_address == NULL) {
     return NULL;
   }
+
   ssd_accessor->ssd_base_address = final_ssd_base_address;
   ssd_accessor->ssd_length = final_ssd_length;
   ssd_accessor->ssd_block_num = final_ssd_length / kSsdBlockSize;
-
   ssd_accessor->valid = true;
 
   return ssd_accessor;
