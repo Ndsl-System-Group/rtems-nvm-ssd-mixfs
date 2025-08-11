@@ -9,11 +9,11 @@
 #include "super_block.h"
 
 int main() {
-  int total_ssd_blocks = kSsdSize / kSsdBlockSize;
+  int total_ssd_blocks = kSsdLength / kSsdBlockSize;
   void *nvm_base_ptr =
       (void *)kNvmBasePtr;  // NOLINT(performance-no-int-to-ptr)
 
-  NvmAllocator *nvm_allcoator = InitNvmAllocator(nvm_base_ptr, kNvmSize);
+  NvmAllocator *nvm_allcoator = InitNvmAllocator(nvm_base_ptr, kNvmLength);
   if (nvm_allcoator == NULL) {
     fprintf(stderr, "Failed to initialize NvmAllocator\n");
     goto fail_all;
@@ -60,6 +60,8 @@ int main() {
     fprintf(stderr, "Failed to initialize super block\n");
     goto fail_all;
   }
+
+  RTEMS_COMPILER_MEMORY_BARRIER();
 
   return 0;
 

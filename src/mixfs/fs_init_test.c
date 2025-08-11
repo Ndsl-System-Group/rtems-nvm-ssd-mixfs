@@ -1,5 +1,4 @@
 #include <errno.h>
-#include <sys/_default_fcntl.h>
 #include <stdio.h>
 
 #include "mixfs.h"

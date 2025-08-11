@@ -1,6 +1,7 @@
 #include "fs_operations.h"
 
 #include <stdbool.h>
+#include <sys/stat.h>
 
 #include "mixfs.h"
 #include "node/inode.h"
@@ -21,10 +22,9 @@ static bool MixfsIsDirectory(rtems_filesystem_eval_path_context_t *ctx,
                              void *arg) {
   rtems_filesystem_location_info_t *currentloc =
       rtems_filesystem_eval_path_get_currentloc(ctx);
-  IMFS_jnode_t *node = (IMFS_jnode_t *)currentloc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)currentloc->node_access;
 
-  // TODO(): 检查是否是目录节点
-  return S_ISDIR(node->st_mode);
+  return is_dir(node);
 }
 
 static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
@@ -33,18 +33,20 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
   rtems_filesystem_location_info_t *currentloc =
       rtems_filesystem_eval_path_get_currentloc(ctx);
   MixFsInfo *mixfs_info = (MixFsInfo *)currentloc->mt_entry->fs_info;
-  IMFS_jnode_t *node = (IMFS_jnode_t *)currentloc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)currentloc->node_access;
 
   int eval_flags = rtems_filesystem_eval_path_get_flags(ctx);
-  bool access_ok = rtems_filesystem_eval_path_check_access(
-      ctx, eval_flags, node->st_mode, node->st_uid, node->st_gid);
-  if (!access_ok) {
+  // 不使用原来系统的侵入式方案
+  // bool access_ok = rtems_filesystem_eval_path_check_access(
+  //     ctx, eval_flags, node->mode, node->std_uid, node->std_gid);
+  if (!check_flag(node, eval_flags)) {
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
   }
 
-  // TODO(): 调用目录文件寻找目录项的接口
-  // bool find_ok FindEntryInDirNode(dir_node, entry_node, token);
-  // if(!find_ok) return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
+  mixfs_inode_head_t *looking_node = NULL;
+  if (!FindEntryInDirNode(node, &looking_node, token)) {
+    return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
+  }
 
   // TODO(): 符号链接处理
   // bool is_link = IsLink(entry_node);
@@ -55,19 +57,16 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
   // bool is_mount = IsMount(entry_node)
   // rtems_filesystem_eval_path_restart(ctx, &fs2_root_loc);
 
-  bool is_end = rtems_filesystem_eval_path_has_path(ctx);
-
-  if (is_end) {
+  if (!rtems_filesystem_eval_path_has_path(ctx)) {
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_DONE;
   }
-  // TODO()：检查下一级是不是目录
-  // bool is_dir = IsMount(entry_node);
-  // if(is_dir)
-  //   return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_CONTINUE;
-  // else {
-  //   rtems_filesystem_eval_path_error(ctx, ENOTDIR);
-  //   return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_DONE;
-  // }
+
+  if (is_dir(looking_node)) {
+    return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_CONTINUE;
+  }
+
+  rtems_filesystem_eval_path_error(ctx, ENOTDIR);
+  return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_DONE;
 }
 
 static const rtems_filesystem_eval_path_generic_config kMixfsEvalConfig = {
@@ -77,86 +76,52 @@ static void MixfsEvalPath(rtems_filesystem_eval_path_context_t *ctx) {
   rtems_filesystem_eval_path_generic(ctx, NULL, &kMixfsEvalConfig);
 }
 
-// TODO(!): 节点操作的顺序？
 int MixFsMknod(const rtems_filesystem_location_info_t *parentloc,
                const char *name, size_t namelen, mode_t mode, dev_t dev) {
-  IMFS_jnode_t *parent_node = (IMFS_jnode_t *)parentloc->node_access;
-  // TODO(): 检查父目录权限
-  // int flags = READ | WRITE
-  // bool access_ok = check_flag(parent_node, flags)
-  // if(access_ok == false)
-  // goto fail_check_flags
+  mixfs_inode_head_t *parent_node =
+      (mixfs_inode_head_t *)parentloc->node_access;
 
-  // TODO(): 通过 node 管理器找到一个空闲 node
-  // IMFS_jnode_t *node = alloc_node(node_manager);
-  // if(node == NULL)
-  // goto fail_alloc_node
+  int flags = S_IRWXU;
+  if (!check_flag(parent_node, flags)) {
+    return -EACCES;
+  }
 
-  // TODO(): node 初始化
-  // int ret = init_node(node, name, mode);
-  // goto fail_init_node
-
-  // TODO(): 在父节点上添加一个条目
-  // ret = add_entry(parent_node, node, name, namelen);
-  // goto fail_add_entry:
+  if (mixfs_node_init(parent_node, NULL, mode, name, namelen) != 0) {
+    return -ENOMEM;
+  }
 
   return 0;
-
-  // fail_add_entry
-  //    return ret;
-  // fail_init_node:
-  //   free_node(node_manager, node);
-  //   return -EINVAL;
-  // fail_alloc_node:
-  //   return -ENOMEM;
-  // fail_check_flags:
-  //   return -EACCES;
 }
 
 int MixfsRmnod(const rtems_filesystem_location_info_t *parentloc,
                const rtems_filesystem_location_info_t *loc) {
-  IMFS_jnode_t *parent_node = (IMFS_jnode_t *)parentloc->node_access;
-  IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
+  mixfs_inode_head_t *parent_node =
+      (mixfs_inode_head_t *)parentloc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
   // TODO(): 检查父目录权限
-  // int flags = READ | WRITE
-  // bool access_ok = check_flag(parent_node, flags)
-  // if(access_ok == false)
-  // goto fail_check_flags
+  int flags = S_IRWXU;
+  if (!check_flag(parent_node, flags)) {
+    return EACCES;
+  }
 
-  // TODO(): 在空闲 node 链表上添加
-  // int ret = free_node(node_manager, node);
-  // if(ret != 0)
-  // goto fail_free_node;
-
-  // TODO(): 减少 node 一个 nlink ，count_reference 是 0 的话再彻底销毁
-  // ret = release_nlink(node);
-  // if(ret != 0)
-  // goto fail_release_nlink;
-
-  // TODO(): 父节点删除这个条目
-  // ret = del_entry(parent_node, entry_off);
-  // goto fail_add_entry:
+  // TODO(): 按照规范使用 unlink 来删除目录项
 }
 
 int MixfsFchmod(const rtems_filesystem_location_info_t *loc, mode_t mode) {
-  IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
 
-  // TODO(): 节点的权限修改
-  // int ret = fchomd(node);
-  // return ret;
+  return mixfs_fchomd(node, mode);
 }
 
 int MixfsChown(const rtems_filesystem_location_info_t *loc, uid_t owner,
                gid_t group) {
-  IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
 
-  // TODO(): 节点的所有权修改
-  // int ret = chown(node, owner, group);
-  // return ret;
+  return chown(node, owner, group);
 }
 
 int MixfsCloneNode(rtems_filesystem_location_info_t *loc) {
-  IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
   // TODO(): 引用计数增加，VFS
   // 已经在外部克隆了一份rtems_filesystem_location_info_t int ret =
   // node_clone(node); if (ret != 0) return -EINVAL;
@@ -165,23 +130,20 @@ int MixfsCloneNode(rtems_filesystem_location_info_t *loc) {
 }
 
 void MixfsFreeNode(const rtems_filesystem_location_info_t *loc) {
-  IMFS_jnode_t *node = loc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
 
-  // TODO(): 减少 node 的一个引用
-  // ret = release_reference(node);
-  // if(ret != 0)
-  // goto fail_release_reference;
+  return release_reference(node);
 }
 
 int MixfsMount(rtems_filesystem_mount_table_entry_t *mt_entry) {
-  IMFS_jnode_t *node = mt_entry->mt_point_node->location.node_access;
+  mixfs_inode_head_t *node =
+      (mixfs_inode_head_t *)mt_entry->mt_point_node->location.node_access;
 
   int ret;
-  // TODO(): 检查挂载点是否是目录
   if (is_dir(node)) {
-    IMFS_directory_t *dir = (IMFS_directory_t *)node;
+    mixfs_dinode_t *dir = MIXFS_GET_DINODE_PTR(node);
     // TODO(): 目录 node 应该有一个标识是否为挂载点
-    ret = set_mount_entry(node, mt_entry);
+    // ret = set_mount_entry(node, mt_entry);
   } else {
     ret = -ENOTDIR;
   }
@@ -189,14 +151,14 @@ int MixfsMount(rtems_filesystem_mount_table_entry_t *mt_entry) {
 }
 
 int MixfsUnmount(rtems_filesystem_mount_table_entry_t *mt_entry) {
-  IMFS_jnode_t *node = mt_entry->mt_point_node->location.node_access;
+  mixfs_dinode_t *node =
+      (mixfs_dinode_t *)mt_entry->mt_point_node->location.node_access;
 
   int ret;
-  // TODO(): 检查挂载点是否是目录
   if (is_dir(node)) {
-    IMFS_directory_t *dir = (IMFS_directory_t *)node;
+    mixfs_dinode_t *dir = MIXFS_GET_DINODE_PTR(node);
     // TODO(): 目录 node 应该有一个挂载点字段
-    ret = set_mount_entry(node, NULL);
+    // ret = set_mount_entry(node, NULL);
   } else {
     ret = -ENOTDIR;
   }

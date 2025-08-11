@@ -17,10 +17,11 @@ Sit *InitSit(NvmAllocator *nvm_allcoator, uint32_t total_ssd_blocks) {
   if (sit == NULL) {
     return NULL;
   }
-  sit->bit_map = InitBitMapInNvm(nvm_allcoator, total_ssd_blocks);
-  if (sit->bit_map == NULL) {
+  BitMap *bit_map = AllocBitMap(nvm_allcoator, total_ssd_blocks);
+  if (bit_map == NULL) {
     return NULL;
   }
+  sit->bit_map_offset = PtrToOffset(nvm_allcoator, bit_map);
 
   sit->size = total_ssd_blocks;
 

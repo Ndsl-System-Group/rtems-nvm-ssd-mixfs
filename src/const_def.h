@@ -8,8 +8,8 @@
 static const uintptr_t kNvmBasePtr = 0x10000000;  // 假设 NVM 地址为 256MB
 static const uintptr_t kSsdBasePtr = 0x20000000;  // 假设 SSD 地址为 512MB
 static const size_t kOneMegabyte = 1024 * 1024;
-static const size_t kNvmSize = 256 * kOneMegabyte;
-static const size_t kSsdSize = 512 * kOneMegabyte;
+static const size_t kNvmLength = 256 * kOneMegabyte;
+static const size_t kSsdLength = 512 * kOneMegabyte;
 
 static const uint32_t kNvmBlockSize = 4 * 1024;
 static const uint32_t kSsdBlockSize = 4 * 1024;

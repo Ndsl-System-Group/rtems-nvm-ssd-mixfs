@@ -4,6 +4,58 @@
 #include <stdio.h>
 
 #include "const_def.h"
+#include "mkfs_tools/sit.h"
+
+// ****************************** Private API ******************************
+
+int BuildSsdFreeBlockManagerBySit(SsdFreeBlockManager* ssd_free_block_manager,
+                                  Sit* sit, NvmAccessor* nvm_accessor) {
+  if (ssd_free_block_manager == NULL || sit == NULL || nvm_accessor == NULL) {
+    return -EINVAL;
+  }
+
+  BitMap* bit_map = OffsetToPTr(nvm_accessor, sit->bit_map_offset);
+  if (bit_map == NULL) {
+    return -EFAULT;
+  }
+
+  const uint64_t map_size = GetBitMapSize(bit_map);
+  if (map_size == 0) {
+    return 0;
+  }
+  const uint64_t word_count = (map_size + 63) / 64;
+
+  for (uint64_t word_index = 0; word_index < word_count; word_index++) {
+    uint64_t word = GetWord(bit_map, word_index);
+
+    if (word == ~0ULL) {  // 全1
+      continue;
+    }
+
+    uint64_t inverse_word = ~word;
+
+    if (word_index == word_count - 1 && (map_size % kBitsPerWord) != 0) {
+      int valid_bits = map_size % kBitsPerWord;
+      inverse_word &= (1ULL << valid_bits) - 1;
+    }
+
+    while (inverse_word != 0) {
+      int start_bit_in_word = __builtin_ctzll(inverse_word);  // 找到第一个1
+
+      const uint64_t interval_mask =
+          (inverse_word + (1ULL << start_bit_in_word)) ^ inverse_word;
+
+      int length = __builtin_popcountll(interval_mask);  // 计算掩码中1的个数
+
+      inverse_word &= ~interval_mask;
+
+      // TODO(): 按照逻辑来说已经不需要检查 start
+      uint64_t start = (word_index * kBitsPerWord) + start_bit_in_word;
+
+      FreeSsdBlock(ssd_free_block_manager, start, length);
+    }
+  }
+};
 
 // ****************************** Public API ******************************
 
@@ -21,39 +73,59 @@ MixFsInfo* InitMixFsInfo(void) {
 
   mix_fs_info->super_block = super_block_ptr;
   mix_fs_info->device_id = 0;
+  mix_fs_info->device = -1;
 
-  SsdAccessor* ssd_accessor = InitSsdAccessor(ssd_base_ptr, kSsdSize);
+  SsdAccessor* ssd_accessor = InitSsdAccessor(ssd_base_ptr, kSsdLength);
   if (ssd_accessor == NULL) {
     printf("fail to init SsaAccessor\n");
     goto fail;
   }
   mix_fs_info->ssd_accessor = ssd_accessor;
 
-  mix_fs_info->ssd_free_block_manager =
-      InitSsdFreeBlockManager(kSsdSize / kSsdBlockSize);
+  SsdFreeBlockManager* ssd_free_block_manager =
+      InitSsdFreeBlockManager(kSsdLength / kSsdBlockSize);
+  if (ssd_accessor == NULL) {
+    printf("fail to init SsdFreeBlockManager\n");
+    goto fail;
+  }
+  mix_fs_info->ssd_free_block_manager = ssd_free_block_manager;
 
-  // TODO(): Inode 管理器 和 ssa 需要扫描 SIT + SSA
-  // InodeManager inode_manager = NULL;
-  // InitInodeManager(inode_manager, g_mix_fs_info->super_block->sit_offset,
-  // g_mix_fs_info->super_block->ssa_offset);
-  // g_mix_fs_info->inode_manager = inode_manager;
+  NodeManager* inode_manager = InitNodeManager();
+  if (inode_manager == NULL) {
+    printf("fail to init NodeManager\n");
+    goto fail;
+  }
+  mix_fs_info->inode_manager = inode_manager;
 
-  // SsaManager ssa_manager = NULL;
-  // InitSsaManager(ssa_manager, g_mix_fs_info->super_block->sit_offset,
-  // g_mix_fs_info->super_block->ssa_offset);
-  // g_mix_fs_info->ssa_manager = ssa_manager;
+  Ssa* ssa = InitSsa(NULL, mix_fs_info->super_block->ssd_total_blocks);
+  if (ssa == NULL) {
+    printf("fail to init Ssa\n");
+    goto fail;
+  }
+  mix_fs_info->ssa = ssa;
 
-  // TODO(): 初始化堆分配器(需要配置信息)
-  // Allocator *allocator = NULL;
-  // usize_t virture_address = get_virture_address_base(accessor);
-  // usize_t virture_address_length = get_virture_address_length(accessor);
-  // InitAllocator(allocator, virture_address, virture_address_length,
-  // configure);
-  // g_mix_fs_info->nvm_allocator = allocator;
+  NvmAllocator* nvm_allocator = nvm_allocator_create(kNvmBasePtr, kNvmLength);
+  if (nvm_allocator == NULL) {
+    printf("fail to init NvmAllocator\n");
+    goto fail;
+  }
+  mix_fs_info->nvm_allocator = nvm_allocator;
 
   MixfsLockInit(mix_fs_info);
 
-// this = g_mix_fs_info;
+  if (mix_fs_info->super_block->safety_info) {
+    // TODO(): 从 SIT 构建 ssd_free_block_manager(扫描位图)
+    Sit* sit = OffsetToPTr(nvm_accessor, mix_fs_info->super_block->sit_offset);
+    int ret = BuildSsdFreeBlockManagerBySit(ssd_free_block_manager, sit,
+                                            nvm_accessor);
+    // TODO(): 从 SSA 构建 ssa
+  } else {
+    // TODO(): 从 InodeSection 构建 ssd_free_block_manager(从根目录遍历)
+    // InodeSection* inode_section = OffsetToPTr(nvm_accessor,
+    // mix_fs_info->super_block->inode_section_offset);
+    // TODO(): 从 InodeSection 构建 ssa
+  }
+
 fail:
 }
 

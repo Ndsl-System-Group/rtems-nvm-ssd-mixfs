@@ -1,7 +1,6 @@
 #include "check_point.h"
 
 #include "const_def.h"
-#include "nvm_allocator/nvm_allocator.h"
 
 // ****************************** Public API ******************************
 

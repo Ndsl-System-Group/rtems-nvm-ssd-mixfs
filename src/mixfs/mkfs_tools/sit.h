@@ -5,10 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "nvm_allocator/nvm_allocator.h"
 #include "tools/bitmap.h"
 
 typedef struct Sit {
-  BitMap *bit_map;
+  uint64_t bit_map_offset;
   uint32_t size;
 } Sit;
 

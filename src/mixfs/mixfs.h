@@ -4,7 +4,11 @@
 #include <rtems/diskdevs.h>
 #include <rtems/imfsimpl.h>
 
+#include "mkfs_tools/ssa.h"
 #include "mkfs_tools/super_block.h"
+#include "node/inode.h"
+#include "node_manager/node_manager.h"
+#include "nvm_malloc/NvmAllocator.h"
 #include "ssd_accessor/ssd_accessor.h"
 #include "ssd_free_block_manager/ssd_free_block_manager.h"
 
@@ -17,11 +21,11 @@ typedef struct MixFsInfo {
   SsdAccessor* ssd_accessor;  // 使用内存模拟 SSD
 
   SsdFreeBlockManager* ssd_free_block_manager;
-  void* inode_manager;
-  void* ssa_manager;
-  void* nvm_allocator;
+  NodeManager* inode_manager;
+  Ssa* ssa;
+  NvmAllocator* nvm_allocator;
 
-  IMFS_directory_t* root_dir;
+  mixfs_inode_head_t* root_dir;
 
   rtems_recursive_mutex lock;
 

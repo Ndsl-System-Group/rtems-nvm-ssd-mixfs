@@ -23,11 +23,9 @@ int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
                    uint32_t check_point_offset, uint32_t sit_offset,
                    uint32_t ssa_offset, uint32_t inode_section_offset) {
   if (this == NULL) {
-    printf("SuperBlock haven't inititial!\n");
+    printf("SuperBlock haven't allocated!\n");
     return -EINVAL;
   }
-
-  this->magic = kSuperBlockMagic;
 
   this->ssd_total_blocks = ssd_total_blocks;
   this->ssd_free_blocks = ssd_total_blocks;
@@ -41,7 +39,9 @@ int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
   this->ssa_offset = ssa_offset;
   this->inode_section_offset = inode_section_offset;
 
-  rtems_recursive_mutex_init(&this->lock, "nvm_super_block_lock");
+  this->magic = kSuperBlockMagic;
+
+  this->safety_info = true;
 
   return 0;
 }
