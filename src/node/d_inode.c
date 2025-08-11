@@ -324,8 +324,12 @@ static void mixfs_init_finode(mixfs_finode_t* finode_ptr, uint16_t mode){
   // TODO: finode的私有数据初始化。比如说mapping table，data buffer
 }
 
-
-int mixfs_node_init(
+/**
+ * @brief 创建一个inode，并返回它的ino号
+ * 
+ * @param sub_ino: 向调用者返回的inode号
+ */
+int mixfs_create_node(
   mixfs_dinode_t* parant_node,
   mixfs_ino       *sub_ino,  // 向调用者返回的inode号
   uint16_t        mode,   

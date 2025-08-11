@@ -171,6 +171,27 @@ static inline uint16_t mixfs_get_fnode_mode(mixfs_finode_t *fnode_ptr){
     return fnode_ptr->inode_head.mode;
 }
 
+// 通用的获取模式的函数
+static inline uint16_t mixfs_get_node_mode(mixfs_inode_head_t* node_head){
+  if(node_head==NULL){
+    errno = EINVAL;
+    return 0;
+  }
+  return node_head->mode;
+}
+
+static inline uint16_t mixfs_get_links(mixfs_inode_head_t* node_head){
+  if(node_head == NULL){
+    errno = EINVAL;
+    return 0;
+  }
+  return node_head->links;
+}
+
+static inline void mixfs_set_links(mixfs_inode_head_t* node_head, uint16_t links_count){
+  node_head->links = links_count;
+}
+
 
 // 设置inode 访问，修改，状态更新 时间的函数（秒级）
 static inline void mixfs_node_set_atime(mixfs_inode_head_t* node_head){
@@ -221,7 +242,7 @@ int mixfs_fchomd(void* node, uint16_t mode);
 int mixfs_chown(void* node, uint32_t owner, uint32_t group);
 int release_reference(void* node);
 
-int mixfs_node_init(
+int mixfs_create_node(
   mixfs_dinode_t* parant_node, 
   mixfs_ino       *sub_ino, 
   uint16_t        mode,   
