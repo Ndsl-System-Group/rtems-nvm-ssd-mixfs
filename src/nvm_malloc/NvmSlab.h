@@ -4,16 +4,6 @@
 #include <stdbool.h>
 #include "NvmDefs.h"
 
-#define SLAB_CACHE_SIZE (64)          // Slab本地缓存的大小
-#define SLAB_CACHE_BATCH_SIZE (SLAB_CACHE_SIZE / 2) // 批量填充/回填缓存的大小
-
-
-// 位图操作宏
-#define IS_BIT_SET(bitmap, n) ((bitmap[(n) / 8] >> ((n) % 8)) & 1)
-#define SET_BIT(bitmap, n) (bitmap[(n) / 8] |= (1 << ((n) % 8)))
-#define CLEAR_BIT(bitmap, n) (bitmap[(n) / 8] &= ~(1 << ((n) % 8)))
-
-
 // NVM Slab元数据，管理一个内存块集合。
 typedef struct NvmSlab {
     
@@ -49,7 +39,7 @@ int nvm_slab_alloc(NvmSlab* self, uint32_t* out_block_idx);
 // 向Slab中释放一个块
 void nvm_slab_free(NvmSlab* self, uint32_t block_idx);
 
-// 设置位图中的特定块
+
 int nvm_slab_set_bitmap_at_idx(NvmSlab* self, uint32_t block_idx);
 
 // 检查Slab是否已满

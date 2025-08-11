@@ -8,6 +8,13 @@
 #include "NvmSlab.h"
 
 
+// 位图操作宏
+#define IS_BIT_SET(bitmap, n) ((bitmap[(n) / 8] >> ((n) % 8)) & 1)
+#define SET_BIT(bitmap, n) (bitmap[(n) / 8] |= (1 << ((n) % 8)))
+#define CLEAR_BIT(bitmap, n) (bitmap[(n) / 8] &= ~(1 << ((n) % 8)))
+
+
+
 // ============================================================================
 //                          内部函数前向声明
 // ============================================================================
@@ -89,23 +96,23 @@ void nvm_slab_free(NvmSlab* self, uint32_t block_idx) {
         return;
     }
 
-    // --- 双重释放检查 ---
-    // 1. 首先检查权威记录（位图）
-    if (!IS_BIT_SET(self->bitmap, block_idx)) {
-        fprintf(stderr, "Warning: Double free detected for block index %u.\n", block_idx);
-        return;
-    }
+    // // 检查双重释放
+    // // 1. 首先检查权威记录（位图）
+    // if (!IS_BIT_SET(self->bitmap, block_idx)) {
+    //     fprintf(stderr, "Warning: Double free detected for block index %u.\n", block_idx);
+    //     return;
+    // }
 
-    // 2. 然后检查缓存
-    // 遍历当前缓存中的所有有效索引
-    for (uint32_t i = 0; i < self->cache_count; ++i) {
-        uint32_t cache_index = (self->cache_head + i) % SLAB_CACHE_SIZE;
-        if (self->free_block_buffer[cache_index] == block_idx) {
-            // 如果在缓存中找到了这个索引，这也是双重释放
-            fprintf(stderr, "Warning: Double free on a block already in the free cache (index %u).\n", block_idx);
-            return;
-        }
-    }
+    // // 2. 然后检查缓存
+    // // 遍历当前缓存中的所有有效索引
+    // for (uint32_t i = 0; i < self->cache_count; ++i) {
+    //     uint32_t cache_index = (self->cache_head + i) % SLAB_CACHE_SIZE;
+    //     if (self->free_block_buffer[cache_index] == block_idx) {
+    //         // 如果在缓存中找到了这个索引，这也是双重释放
+    //         fprintf(stderr, "Warning: Double free on a block already in the free cache (index %u).\n", block_idx);
+    //         return;
+    //     }
+    // }
 
     if (self->allocated_block_count > 0) {
         self->allocated_block_count--;
@@ -204,17 +211,23 @@ static uint32_t drain_cache(NvmSlab* self) {
 
 
 int nvm_slab_set_bitmap_at_idx(NvmSlab* self, uint32_t block_idx) {
+
     if (self == NULL) {
+        fprintf(stderr, "ERROR: [nvm_slab_set_bitmap_at_idx] Invalid argument: self pointer is NULL.\n");
         return -1;
     }
     if (block_idx >= self->total_block_count) {
+        fprintf(stderr, "ERROR: [nvm_slab_set_bitmap_at_idx] Block index %u is out of bounds for this slab (total blocks: %u).\n", 
+                block_idx, self->total_block_count);
         return -1;
     }
 
     if (!IS_BIT_SET(self->bitmap, block_idx)) {
-        SET_BIT(self->bitmap, block_idx);
+        SET_BIT(self->bitmap, block_idx);    
         self->allocated_block_count++;
+    } else {
+        fprintf(stderr, "WARN: [nvm_slab_set_bitmap_at_idx] Attempted to set block %u, but it was already set. Possible duplicate restore entry.\n", block_idx);
     }
-
+    
     return 0;
 }
