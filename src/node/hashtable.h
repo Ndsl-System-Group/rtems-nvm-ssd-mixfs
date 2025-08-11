@@ -31,6 +31,7 @@ int insert(HashTable_t *table, const char *name, size_t namelen, mixfs_ino ino, 
 int delete_key(HashTable_t *table, const char *name);
 int delete_by_off(HashTable_t *table, uint32_t entry_off);
 int update(HashTable_t *table, const char *name, mixfs_ino new_ino, uint16_t file_type);
+uint16_t hashtable_get_entry_count(HashTable_t *table);
 
 
 #endif // FS_HASH_TABLE_H // Renamed header guard
