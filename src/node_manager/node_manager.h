@@ -16,9 +16,9 @@ typedef struct NodeManager {
   bool valid;
 } NodeManager;
 
-NodeManager* AllocNodeIDManager(void);
+NodeManager* InitNodeManager(void);
 
-void DestoryNodeIDManager(NodeManager* this);
+void DestoryNodeManager(NodeManager* this);
 
 mixfs_dinode_t* AllocDirNode(void);
 

@@ -48,11 +48,11 @@ mixfs_ino find(HashTable_t *table, const char *name, uint32_t* entry_off) {
 
 int insert(HashTable_t *table, const char *name, size_t namelen, mixfs_ino ino, uint16_t file_type) {
   if (table->count >= MAX_HASH_TABLE_SIZE) {
-    return -ENOSPC; // No space left in directory
+    return ENOSPC; // No space left in directory
   }
 
   if (ino == EMPTY_INO || ino == DELETED_INO) {
-      return -EINVAL; // Invalid inode number to insert
+      return EINVAL; // Invalid inode number to insert
   }
 
   uint32_t index = hash_string(name);
@@ -63,7 +63,7 @@ int insert(HashTable_t *table, const char *name, size_t namelen, mixfs_ino ino, 
 
     //已经存在
     if(entry->ino != DELETED_INO && strcmp(entry->name, name)==0){
-      return -EEXIST;
+      return EEXIST;
     }
 
     // 找到了一个空槽或已删除的槽，可以插入
@@ -84,7 +84,7 @@ int insert(HashTable_t *table, const char *name, size_t namelen, mixfs_ino ino, 
 
     if (index == start_index) {
       // 理论上不应该到这里，因为前面有 count 检查
-      return -ENOSPC; 
+      return ENOSPC; 
     }
   }
 }
@@ -105,7 +105,7 @@ int delete_key(HashTable_t *table, const char *name)
 
         // If we hit an empty slot, the key doesn't exist.
         if (entry->ino == EMPTY_INO) {
-            return -ENOENT; // Not found
+            return ENOENT; // Not found
         }
 
         // Found a matching entry that is not already deleted.
@@ -120,7 +120,7 @@ int delete_key(HashTable_t *table, const char *name)
 
         // If we've looped back to the start
         if (index == start_index) {
-            return -ENOENT; // Not found
+            return ENOENT; // Not found
         }
     }
 }
@@ -128,12 +128,12 @@ int delete_key(HashTable_t *table, const char *name)
 
 int delete_by_off(HashTable_t *table, uint32_t entry_off){
   if(entry_off >= MAX_HASH_TABLE_SIZE){
-    return  -EINVAL;
+    return EINVAL;
   }
 
   HashNode_t *entry = &table->entries[entry_off];
   if(entry->ino == DELETED_INO || entry->ino == EMPTY_INO){
-    return -ENOENT;
+    return ENOENT;
   }
 
   entry->ino = DELETED_INO; // Mark as deleted (tombstone)
@@ -149,7 +149,7 @@ int update(HashTable_t *table, const char *name, mixfs_ino new_ino, uint16_t fil
     
     // It's illegal to update to an empty or deleted marker.
     if (new_ino == EMPTY_INO || new_ino == DELETED_INO) {
-        return -EINVAL;
+        return EINVAL;
     }
 
     while (true) {
@@ -157,7 +157,7 @@ int update(HashTable_t *table, const char *name, mixfs_ino new_ino, uint16_t fil
 
         // If we hit an empty slot, the key doesn't exist.
         if (entry->ino == EMPTY_INO) {
-            return -ENOENT; // Not found
+            return ENOENT; // Not found
         }
 
         // Found a matching entry that is not deleted.
@@ -174,7 +174,11 @@ int update(HashTable_t *table, const char *name, mixfs_ino new_ino, uint16_t fil
 
         // If we've looped back to the start
         if (index == start_index) {
-            return -ENOENT; // Not found
+            return ENOENT; // Not found
         }
     }
+}
+
+uint16_t hashtable_get_entry_count(HashTable_t *table){
+  return table->count;
 }

@@ -41,5 +41,7 @@ int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
 
   this->magic = kSuperBlockMagic;
 
+  this->safety_info = true;
+
   return 0;
 }

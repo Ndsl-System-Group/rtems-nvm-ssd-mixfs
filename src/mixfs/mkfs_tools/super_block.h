@@ -23,6 +23,8 @@ typedef struct SuperBlock {
   uint32_t ssa_offset;
   uint32_t inode_section_offset;
 
+  bool safety_info;
+
   rtems_recursive_mutex lock;
 } SuperBlock;
 
