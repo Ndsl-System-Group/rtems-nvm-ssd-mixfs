@@ -5,34 +5,31 @@
 
 #include "const_def.h"
 
-MixFsInfo* g_mix_fs_info = NULL;
-
 // ****************************** Public API ******************************
 
-// TODO(): 加锁问题，把初始化做成静态函数，里面持有一个锁？
 // TODO(): 错误处理
 MixFsInfo* InitMixFsInfo(void) {
-  if (g_mix_fs_info == NULL) {
-    g_mix_fs_info = calloc(1, kNvmBlockSize);
-    if (g_mix_fs_info == NULL) {
-      printf("Failed to allocate memory for MixFsInfo.\n");
-      return NULL;
-    }
+  MixFsInfo* mix_fs_info = calloc(1, kNvmBlockSize);
+  if (mix_fs_info == NULL) {
+    printf("Failed to allocate memory for MixFsInfo.\n");
+    return NULL;
   }
 
-  int ret = 0;
+  SuperBlock* super_block_ptr =
+      (SuperBlock*)kNvmBasePtr;             // NOLINT(performance-no-int-to-ptr)
+  void* ssd_base_ptr = (void*)kSsdBasePtr;  // NOLINT(performance-no-int-to-ptr)
 
-  g_mix_fs_info->super_block = kNvmBasePtr;
+  mix_fs_info->super_block = super_block_ptr;
+  mix_fs_info->device_id = 0;
 
-  g_mix_fs_info->device_id = 0;
-  SsdAccessor* ssd_accessor = InitSsdAccessor(kSsdBasePtr, kSsdSize);
+  SsdAccessor* ssd_accessor = InitSsdAccessor(ssd_base_ptr, kSsdSize);
   if (ssd_accessor == NULL) {
     printf("fail to init SsaAccessor\n");
     goto fail;
   }
-  g_mix_fs_info->ssd_accessor = ssd_accessor;
+  mix_fs_info->ssd_accessor = ssd_accessor;
 
-  g_mix_fs_info->ssd_free_block_manager =
+  mix_fs_info->ssd_free_block_manager =
       InitSsdFreeBlockManager(kSsdSize / kSsdBlockSize);
 
   // TODO(): Inode 管理器 和 ssa 需要扫描 SIT + SSA
@@ -54,9 +51,9 @@ MixFsInfo* InitMixFsInfo(void) {
   // configure);
   // g_mix_fs_info->nvm_allocator = allocator;
 
-  MixfsLockInit(g_mix_fs_info);
+  MixfsLockInit(mix_fs_info);
 
-  // this = g_mix_fs_info;
+// this = g_mix_fs_info;
 fail:
 }
 

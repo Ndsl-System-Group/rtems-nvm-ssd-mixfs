@@ -4,102 +4,95 @@
 #include <malloc.h>
 #include <memory.h>
 
-static NvmAllocator *g_nvm_allocator = NULL;
-
 // ****************************** Public API ******************************
 
-// TODO(7.26): unsigned long, 外部传入负数时的溢出处理？
-int InitNvmAllocator(void *nvm_address, size_t nvm_length) {
+NvmAllocator *InitNvmAllocator(void *nvm_address, size_t nvm_length) {
   if (nvm_length == 0) {
     fprintf(stderr, "Invalid NVM address or length.\n");
-    return -EINVAL;
+    return NULL;
   }
 
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
-    g_nvm_allocator = calloc(1, sizeof(NvmAllocator));
-    if (g_nvm_allocator == NULL) {
-      fprintf(stderr, "Failed to allocate memory for NVM Allocator.\n");
-      return -ENOMEM;
-    }
-
-    if (nvm_address == NULL) {
-      nvm_address = calloc(1, nvm_length);
-    } else {
-      memset(nvm_address, 0, nvm_length);
-    }
-
-    g_nvm_allocator->base_address = nvm_address;
-    g_nvm_allocator->total_size = nvm_length;
-    g_nvm_allocator->current_offset = 0;
-    g_nvm_allocator->valid = true;
+  NvmAllocator *nvm_allocator = calloc(1, sizeof(NvmAllocator));
+  if (nvm_allocator == NULL) {
+    fprintf(stderr, "Failed to allocate memory for NVM Allocator.\n");
+    return NULL;
   }
 
-  return 0;
+  if (nvm_address == NULL) {
+    nvm_address = calloc(1, nvm_length);
+  } else {
+    memset(nvm_address, 0, nvm_length);
+  }
+
+  nvm_allocator->base_address = nvm_address;
+  nvm_allocator->total_size = nvm_length;
+  nvm_allocator->current_offset = 0;
+  nvm_allocator->valid = true;
+
+  return nvm_allocator;
 }
 
-void FreeNvmAllocator(void) {
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
+void FreeNvmAllocator(NvmAllocator *this) {
+  if (this == NULL || this->valid == false) {
     fprintf(stderr, "NVM Allocator is not initialized or invalid.\n");
     return;
   }
 
-  free(g_nvm_allocator);
-  g_nvm_allocator = NULL;
+  free(this);
 }
 
-void *NvmCurrentAddress(void) {
-  void *allocated_address =
-      (char *)g_nvm_allocator->base_address + g_nvm_allocator->current_offset;
+void *NvmCurrentAddress(NvmAllocator *this) {
+  void *allocated_address = (char *)this->base_address + this->current_offset;
 
   return allocated_address;
 };
 
-void *NvmAlloc(size_t size) {
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
+void *NvmAlloc(NvmAllocator *this, size_t size) {
+  if (this == NULL || this->valid == false) {
     fprintf(stderr, "NVM Allocator is not valid.\n");
     return NULL;
   }
-  if (g_nvm_allocator->current_offset + size > g_nvm_allocator->total_size) {
+  if (this->current_offset + size > this->total_size) {
     fprintf(stderr, "NVM allocation failed: Insufficient space.\n");
     return NULL;
   }
 
-  void *allocated_address = NvmCurrentAddress();
-  g_nvm_allocator->current_offset += size;
+  void *allocated_address = NvmCurrentAddress(this);
+  this->current_offset += size;
 
   return allocated_address;
 }
 
-void NvmClear(void) {
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
+void NvmClear(NvmAllocator *this) {
+  if (this == NULL || this->valid == false) {
     fprintf(stderr, "NVM Allocator is not initialized or invalid.\n");
     return;
   }
 
-  memset(g_nvm_allocator->base_address, 0, g_nvm_allocator->total_size);
-  g_nvm_allocator->current_offset = 0;
+  memset(this->base_address, 0, this->total_size);
+  this->current_offset = 0;
 }
 
 // ****************************** Private API ******************************
 
-size_t PtrToOffset(void *ptr) {
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
+size_t PtrToOffset(NvmAllocator *this, void *ptr) {
+  if (this == NULL || this->valid == false) {
     fprintf(stderr, "NVM Allocator is not valid.\n");
     return 0;
   }
 
-  return (char *)ptr - (char *)g_nvm_allocator->base_address;
+  return (char *)ptr - (char *)this->base_address;
 }
 
-void *OffsetToPtr(size_t offset) {
-  if (g_nvm_allocator == NULL || g_nvm_allocator->valid == false) {
+void *OffsetToPtr(NvmAllocator *this, size_t offset) {
+  if (this == NULL || this->valid == false) {
     fprintf(stderr, "NVM Allocator is not valid.\n");
     return NULL;
   }
-  if (offset > g_nvm_allocator->total_size) {
+  if (offset > this->total_size) {
     fprintf(stderr, "Invalid offset.\n");
     return NULL;
   }
 
-  return (char *)g_nvm_allocator->base_address + offset;
+  return (char *)this->base_address + offset;
 }

@@ -15,7 +15,7 @@ typedef struct BitMap {
 
 BitMap *AllocBitMap(uint64_t size);
 
-BitMap *InitBitMapInNvm(uint64_t size);
+BitMap *InitBitMapInNvm(NvmAllocator *nvm_allcoator, uint64_t size);
 
 void DestroyBitMap(BitMap *this);
 

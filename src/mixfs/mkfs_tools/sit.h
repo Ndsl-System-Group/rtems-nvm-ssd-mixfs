@@ -8,12 +8,12 @@
 #include "tools/bitmap.h"
 
 typedef struct Sit {
-  BitMap* bit_map;
+  BitMap *bit_map;
   uint32_t size;
 } Sit;
 
 // ****************************** Public API ******************************
 
-Sit* InitSit(uint32_t total_ssd_blocks);
+Sit *InitSit(NvmAllocator *nvm_allcoator, uint32_t total_ssd_blocks);
 
 // TODO(): 转发 & 更新 bitmap

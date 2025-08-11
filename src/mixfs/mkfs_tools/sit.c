@@ -6,29 +6,25 @@
 
 #include "nvm_allocator/nvm_allocator.h"
 
-static Sit *g_sit = NULL;
-
 // ****************************** Public API ******************************
 
-Sit *InitSit(uint32_t total_ssd_blocks) {
+Sit *InitSit(NvmAllocator *nvm_allcoator, uint32_t total_ssd_blocks) {
   if (total_ssd_blocks == 0) {
     return NULL;
   }
 
-  if (g_sit == NULL) {
-    g_sit = NvmAlloc(sizeof(Sit));
-    if (g_sit == NULL) {
-      return NULL;
-    }
-    g_sit->bit_map = InitBitMapInNvm(total_ssd_blocks);
-    if (g_sit->bit_map == NULL) {
-      return NULL;
-    }
-
-    g_sit->size = total_ssd_blocks;
+  Sit *sit = NvmAlloc(nvm_allcoator, sizeof(Sit));
+  if (sit == NULL) {
+    return NULL;
+  }
+  sit->bit_map = InitBitMapInNvm(nvm_allcoator, total_ssd_blocks);
+  if (sit->bit_map == NULL) {
+    return NULL;
   }
 
-  return g_sit;
+  sit->size = total_ssd_blocks;
+
+  return sit;
 }
 
 // ****************************** Private API ******************************

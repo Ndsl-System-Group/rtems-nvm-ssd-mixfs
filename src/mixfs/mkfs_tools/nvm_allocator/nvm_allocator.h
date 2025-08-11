@@ -12,14 +12,14 @@ typedef struct NvmAllocator {
 
 // ****************************** Public API ******************************
 
-int InitNvmAllocator(void *nvm_address, size_t nvm_length);
-void FreeNvmAllocator(void);
+NvmAllocator *InitNvmAllocator(void *nvm_address, size_t nvm_length);
+void FreeNvmAllocator(NvmAllocator *this);
 
-void *NvmCurrentAddress(void);
-void *NvmAlloc(size_t size);
-void NvmClear(void);
+void *NvmCurrentAddress(NvmAllocator *this);
+void *NvmAlloc(NvmAllocator *this, size_t size);
+void NvmClear(NvmAllocator *this);
 
 // ****************************** Private API ******************************
 
-size_t PtrToOffset(void *ptr);
-void *OffsetToPtr(size_t offset);
+size_t PtrToOffset(NvmAllocator *this, void *ptr);
+void *OffsetToPtr(NvmAllocator *this, size_t offset);

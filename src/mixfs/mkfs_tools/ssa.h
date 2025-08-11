@@ -16,4 +16,4 @@ typedef struct Ssa {
 
 // ****************************** Public API ******************************
 
-Ssa *InitSsa(uint32_t total_ssd_blocks);
+Ssa *InitSsa(NvmAllocator *nvm_allcoator, uint32_t total_ssd_blocks);

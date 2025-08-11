@@ -42,12 +42,12 @@ BitMap *AllocBitMap(uint64_t size) {
   return bit_map;
 }
 
-BitMap *InitBitMapInNvm(uint64_t size) {
+BitMap *InitBitMapInNvm(NvmAllocator *nvm_allcoator, uint64_t size) {
   if (size == 0) {
     return NULL;
   }
 
-  BitMap *bit_map = NvmAlloc(sizeof(BitMap));
+  BitMap *bit_map = NvmAlloc(nvm_allcoator, sizeof(BitMap));
   if (bit_map == NULL) {
     return NULL;
   }
@@ -57,7 +57,7 @@ BitMap *InitBitMapInNvm(uint64_t size) {
 
   const uint64_t word_count = (size + bits_per_word - 1) / bits_per_word;
 
-  bit_map->word = NvmAlloc(word_count * sizeof(*bit_map->word));
+  bit_map->word = NvmAlloc(nvm_allcoator, word_count * sizeof(*bit_map->word));
   if (bit_map->word == NULL) {
     return NULL;
   }

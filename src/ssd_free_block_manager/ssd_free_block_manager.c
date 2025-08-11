@@ -8,9 +8,6 @@
 #include "const_def.h"
 #include "tools/interval_list.h"
 
-static SsdFreeBlockManager *g_ssd_block_manager = NULL;
-static pthread_mutex_t g_manager_creation_lock = PTHREAD_MUTEX_INITIALIZER;
-
 // ****************************** Private API ******************************
 
 IntervalNode *FindFreeIntervalByLba(SsdFreeBlockManager *this, uint32_t lba) {
@@ -83,47 +80,39 @@ IntervalNode *FindGapByLba(SsdFreeBlockManager *this, uint32_t lba,
 // ****************************** Public API ******************************
 
 SsdFreeBlockManager *InitSsdFreeBlockManager(uint32_t ssd_block_num) {
-  pthread_mutex_lock(&g_manager_creation_lock);
-
-  if (g_ssd_block_manager == NULL || g_ssd_block_manager->valid == false) {
-    g_ssd_block_manager = calloc(1, sizeof(SsdFreeBlockManager));
-    if (g_ssd_block_manager == NULL) {
-      goto fail_calloc;
-    }
-
-    g_ssd_block_manager->ssd_block_num = ssd_block_num;
-    g_ssd_block_manager->ssd_free_block_num = 0;
-    g_ssd_block_manager->alloc_ptr = 0;
-
-    if (InitIntervalList(&g_ssd_block_manager->free_interval_list) != 0) {
-      goto fail_init_interval_list;
-    };
-    if (pthread_mutex_init(&g_ssd_block_manager->lock, NULL) != 0) {
-      goto fail_init_mutex;
-    };
-    g_ssd_block_manager->valid = true;
+  SsdFreeBlockManager *ssd_block_manager =
+      calloc(1, sizeof(SsdFreeBlockManager));
+  if (ssd_block_manager == NULL) {
+    goto fail_calloc;
   }
 
-  pthread_mutex_unlock(&g_manager_creation_lock);
-  return g_ssd_block_manager;
+  ssd_block_manager->ssd_block_num = ssd_block_num;
+  ssd_block_manager->ssd_free_block_num = 0;
+  ssd_block_manager->alloc_ptr = 0;
+
+  if (InitIntervalList(&ssd_block_manager->free_interval_list) != 0) {
+    goto fail_init_interval_list;
+  };
+  if (pthread_mutex_init(&ssd_block_manager->lock, NULL) != 0) {
+    goto fail_init_mutex;
+  };
+  ssd_block_manager->valid = true;
+
+  return ssd_block_manager;
 
 fail_init_mutex:
-  DestroyIntervalList(&g_ssd_block_manager->free_interval_list);
+  DestroyIntervalList(&ssd_block_manager->free_interval_list);
 
 fail_init_interval_list:
-  free(g_ssd_block_manager);
-  g_ssd_block_manager = NULL;
+  free(ssd_block_manager);
+  ssd_block_manager = NULL;
 
 fail_calloc:
-  pthread_mutex_unlock(&g_manager_creation_lock);
   return NULL;
 }
 
 void DestroySsdFreeBlockManager(SsdFreeBlockManager *this) {
-  pthread_mutex_lock(&g_manager_creation_lock);
-
   if (this == NULL || this->valid == false) {
-    pthread_mutex_unlock(&g_manager_creation_lock);
     return;
   }
 
@@ -131,14 +120,11 @@ void DestroySsdFreeBlockManager(SsdFreeBlockManager *this) {
 
   DestroyIntervalList(&this->free_interval_list);
   this->valid = false;
-  g_ssd_block_manager = NULL;
 
   pthread_mutex_unlock(&this->lock);
   pthread_mutex_destroy(&this->lock);
 
   free(this);
-
-  pthread_mutex_unlock(&g_manager_creation_lock);
 }
 
 int AllocSsdBlock(SsdFreeBlockManager *this, uint64_t alloc_block_num) {

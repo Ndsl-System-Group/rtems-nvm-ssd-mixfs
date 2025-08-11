@@ -26,8 +26,8 @@ typedef struct SuperBlock {
 
 // ****************************** Public API ******************************
 
-SuperBlock *AllocSuperBlock(void);
+SuperBlock *AllocSuperBlock(NvmAllocator *nvm_allcoator);
 
-SuperBlock *InitSuperBlock(uint32_t total_ssd_blocks,
-                           uint32_t check_point_offset, uint32_t sit_offset,
-                           uint32_t ssa_offset, uint32_t inode_section_offset);
+int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
+                   uint32_t check_point_offset, uint32_t sit_offset,
+                   uint32_t ssa_offset, uint32_t inode_section_offset);
