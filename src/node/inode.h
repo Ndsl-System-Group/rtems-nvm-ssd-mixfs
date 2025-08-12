@@ -243,7 +243,7 @@ void mixfs_dir_fstat(MixFsInfo *fs,  mixfs_dinode_t* dinode, struct stat* buf, m
 
 
 bool is_dir(void* node);
-bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, char* token);
+bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node,  const char* token);
 bool check_flag(void* node, uint16_t flags);
 int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off);
 int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen);

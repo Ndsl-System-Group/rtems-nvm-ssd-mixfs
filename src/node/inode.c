@@ -41,7 +41,7 @@ bool is_dir(void* node){
  * @return              成功时返回 true，失败时返回 false 并设置 errno。
  * 
  */
-bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, char* token) {
+bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, const char* token) {
   if(!dir_node){
     printf("FindEntryInDirNode: dir_node==NULL\n");
     errno = EINVAL;
@@ -285,11 +285,19 @@ int release_reference(void* node){
 }
 
 
-static void mixfs_init_dinode(mixfs_dinode_t* dinode_ptr, uint16_t mode){
+static int mixfs_create_dinode(mixfs_ino *d_ino, uint16_t mode){
+  mixfs_ino ino = AllocDirNodeID();
+  if(ino == EMPTY_INO || ino == DELETED_INO){
+    printf("mixfs_node_init: ino: %lu is invalid\n", ino);
+    return EINVAL;
+  }
+  
+  *d_ino = ino;
+  mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(ino);
   memset(dinode_ptr, 0, sizeof(mixfs_dinode_t));
-  dinode_ptr->inode_head.mode = mode;
 
-  dinode_ptr->inode_head.links = 1;  // "." 和 parent。rfs和imfs都写的1
+  dinode_ptr->inode_head.mode = mode;
+  dinode_ptr->inode_head.links = 1;  
   dinode_ptr->inode_head.reference_count = 0;
   dinode_ptr->inode_head.std_uid = geteuid();  //imfs使用getuid()，rfs使用geteuid ()
   dinode_ptr->inode_head.std_gid = getegid();  //imfs使用getgid()，rfs使用getegid ()
@@ -299,14 +307,22 @@ static void mixfs_init_dinode(mixfs_dinode_t* dinode_ptr, uint16_t mode){
   mixfs_node_set_atime_ctime_mtime(&dinode_ptr->inode_head);
 
   create_hashtable(&dinode_ptr->hash_table);
-
+  return 0;
 }
 
 
-static void mixfs_init_finode(mixfs_finode_t* finode_ptr, uint16_t mode){
-  memset(finode_ptr, 0, sizeof(mixfs_finode_t));
-  finode_ptr->inode_head.mode = mode;
+static int mixfs_create_finode(mixfs_ino *f_ino, uint16_t mode){
+  mixfs_ino ino = AllocFileNodeID();
+  if(ino == EMPTY_INO || ino == DELETED_INO){
+    printf("mixfs_node_init: ino: %lu is invalid\n", ino);
+    return EINVAL;
+  }
 
+  *f_ino = ino;
+  mixfs_finode_t* finode_ptr = MIXFS_GET_FINODE_PTR(ino);
+  memset(finode_ptr, 0, sizeof(mixfs_finode_t));
+
+  finode_ptr->inode_head.mode = mode;
   finode_ptr->inode_head.links = 1; 
   finode_ptr->inode_head.reference_count = 0;
   finode_ptr->inode_head.std_uid = geteuid();  //imfs使用getuid()，rfs使用geteuid ()
@@ -317,6 +333,7 @@ static void mixfs_init_finode(mixfs_finode_t* finode_ptr, uint16_t mode){
    mixfs_node_set_atime_ctime_mtime(&finode_ptr->inode_head);
 
   // TODO: finode的私有数据初始化。比如说mapping table，data buffer
+  return 0;
 }
 
 
@@ -332,37 +349,59 @@ static void mixfs_init_finode(mixfs_finode_t* finode_ptr, uint16_t mode){
  * 
  */
 int mixfs_create_node(
-  mixfs_dinode_t* parant_node,
+  mixfs_dinode_t* parent_node,
   mixfs_ino       *sub_ino,  // 向调用者返回的inode号
   uint16_t        mode,   
   const char      *name, 
   size_t          namelen)
-  {
-  if(!parant_node){
-    printf("mixfs_node_init: parent_node ptr is NULL \n");
-    return EINVAL;
+{
+  int rc;
+
+  if(!parent_node){ 
+    if(S_ISDIR(mode)){   // 创建根目录节点
+      mixfs_ino d_ino;
+      rc = mixfs_create_dinode(&d_ino, mode);
+      if( rc ){
+        return rc;
+      }
+      if(sub_ino)
+        *sub_ino = d_ino;
+
+      mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(d_ino);
+      int ret=insert(&dinode_ptr->hash_table, ".", strlen("."), d_ino, S_IFDIR);
+      if (!ret)   // 根目录的话应该指向自己,比较特殊
+        ret=insert(&dinode_ptr->hash_table, "..", strlen(".."), d_ino, S_IFDIR);    
+      if(ret){ //两个有一个不成功
+        return ret;
+      }
+      mixfs_set_links(&dinode_ptr->inode_head, 2);
+      return 0;
+    }
+    else{
+      printf("mixfs_node_init: parent_node ptr is NULL \n");
+      return EINVAL;
+    }
   }
 
-  if(!S_ISDIR(parant_node->inode_head.mode)){
+  if(!S_ISDIR(parent_node->inode_head.mode)){
     printf("mixfs_node_init: parent_node is not dir\n");
     return ENOTDIR;
   }
 
-  mixfs_ino parent_ino = MIXFS_GET_DINO_FROM_PTR(parant_node);
+  mixfs_ino parent_ino = MIXFS_GET_DINO_FROM_PTR(parent_node);
 
   if(S_ISDIR(mode)){  // 初始化目录inode
-    mixfs_ino ino = AllocDirNodeID();
-    if(ino == EMPTY_INO || ino == DELETED_INO){
-      printf("mixfs_node_init: ino: %lu is invalid\n", ino);
-      return EINVAL;
+    mixfs_ino d_ino;
+    rc = mixfs_create_dinode(&d_ino, mode);
+    if( rc ){
+      return rc;
     }
-
-    *sub_ino = ino;
-    mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(ino);
-    mixfs_init_dinode(dinode_ptr, mode);
+    mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(d_ino);
+    if(sub_ino)
+      *sub_ino = d_ino;
 
     // 向新的dinode里面添加2个目录项
-    int ret=insert(&dinode_ptr->hash_table, ".", strlen("."), ino, S_IFDIR);
+    int ret=insert(&dinode_ptr->hash_table, ".", strlen("."), d_ino, S_IFDIR);
     if (!ret)
       ret=insert(&dinode_ptr->hash_table, "..", strlen(".."), parent_ino, S_IFDIR);
     if(ret){ //两个有一个不成功
@@ -370,37 +409,36 @@ int mixfs_create_node(
     }
 
     // 向父目录里面添加我们刚刚创建的dinode目录项
-    ret= insert(&parant_node->hash_table, name, namelen, ino, S_IFDIR);
+    ret= insert(&parent_node->hash_table, name, namelen, d_ino, S_IFDIR);
     if(ret){
       return ret;
     }
 
     // 父目录的links++
-    parant_node->inode_head.links++;
+    parent_node->inode_head.links++;
 
     // 更新父目录的时间
-    mixfs_node_set_atime_mtime(&parant_node->inode_head);
+    mixfs_node_set_atime_mtime(&parent_node->inode_head);
     return 0;
   }
   else if(S_ISREG(mode)){ //初始化文件inode
-    mixfs_ino ino = AllocFileNodeID();
-    if(ino == EMPTY_INO || ino == DELETED_INO){
-      printf("mixfs_node_init: ino: %lu is invalid\n", ino);
-      return EINVAL;
+    mixfs_ino f_ino;
+    rc = mixfs_create_finode(&f_ino, mode);
+    if( rc ){
+      return rc;
     }
 
-    *sub_ino = ino;
-    mixfs_finode_t* fnode_ptr = MIXFS_GET_FINODE_PTR(ino);
-    mixfs_init_finode(fnode_ptr, mode);
+    if(sub_ino)
+      *sub_ino = f_ino;
 
     // 向父目录里面添加我们刚刚创建的dinode目录项
-    int ret= insert(&parant_node->hash_table, name, namelen, ino, S_IFREG);
+    int ret= insert(&parent_node->hash_table, name, namelen, f_ino, S_IFREG);
     if(ret){
       return ret;
     }
 
     // 更新父目录的时间
-    mixfs_node_set_atime_mtime(&parant_node->inode_head);
+    mixfs_node_set_atime_mtime(&parent_node->inode_head);
     return 0;
   }
   else{
