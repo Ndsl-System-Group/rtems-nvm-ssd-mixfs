@@ -104,13 +104,6 @@ MixFsInfo* InitMixFsInfo(void) {
   }
   mix_fs_info->ssa = ssa;
 
-  NvmAllocator* nvm_allocator = nvm_allocator_create(kNvmBasePtr, kNvmLength);
-  if (nvm_allocator == NULL) {
-    printf("fail to init NvmAllocator\n");
-    goto fail;
-  }
-  mix_fs_info->nvm_allocator = nvm_allocator;
-
   MixfsLockInit(mix_fs_info);
 
   if (mix_fs_info->super_block->safety_info) {
@@ -120,7 +113,7 @@ MixFsInfo* InitMixFsInfo(void) {
                                             nvm_accessor);
     // TODO(): 从 SSA 构建 ssa
   } else {
-    // TODO(): 从 InodeSection 构建 ssd_free_block_manager(从根目录遍历)
+    // TODO(): 从 InodeSection --> SIT --> ssd_free_block_manager
     // InodeSection* inode_section = OffsetToPTr(nvm_accessor,
     // mix_fs_info->super_block->inode_section_offset);
     // TODO(): 从 InodeSection 构建 ssa

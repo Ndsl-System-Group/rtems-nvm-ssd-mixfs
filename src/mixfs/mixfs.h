@@ -23,7 +23,6 @@ typedef struct MixFsInfo {
   SsdFreeBlockManager* ssd_free_block_manager;
   NodeManager* inode_manager;
   Ssa* ssa;
-  NvmAllocator* nvm_allocator;
 
   mixfs_inode_head_t* root_dir;
 

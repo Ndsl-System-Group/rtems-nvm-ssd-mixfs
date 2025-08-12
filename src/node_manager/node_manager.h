@@ -4,13 +4,7 @@
 #include <stdint.h>
 
 #include "node/inode.h"
-
-/**
- * * 节点 ID 应该是 NVM 上的偏移量。
- * TODO(): 偏移量和线性地址的转换由访问器来负责？
- *
- * 目前先直接用线性地址。
- */
+#include "nvm_malloc/NvmAllocator.h"
 
 typedef struct NodeManager {
   bool valid;
