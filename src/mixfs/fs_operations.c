@@ -98,7 +98,7 @@ int MixfsRmnod(const rtems_filesystem_location_info_t *parentloc,
   mixfs_inode_head_t *parent_node =
       (mixfs_inode_head_t *)parentloc->node_access;
   mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
-  // TODO(): 检查父目录权限
+
   int flags = S_IRWXU;
   if (!check_flag(parent_node, flags)) {
     return EACCES;
@@ -168,8 +168,7 @@ int MixfsUnmount(rtems_filesystem_mount_table_entry_t *mt_entry) {
 // TODO(): 通过 Dram 上的信息更新 NVM 后清理 Dram
 void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
   MixFsInfo *mix_fs_inofo = temp_mt_entry->fs_info;
-  // TODO(): 如何查看可以安全卸载？
-  MixfsUnlock(mix_fs_inofo);
+  Mixfslock(mix_fs_inofo);  // TODO(): VFS 是否已经上锁？
 
   // TODO(): 更新 NVM 上的 SIT
   // update_sit_by_free_block_manager(mix_fs_inofo->ssd_block_manager,
@@ -183,11 +182,11 @@ void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
   // safe_flush()
 
   // TODO(): 销毁内存上的管理器
-  // FreeSsdBlockManager(mix_fs_inofo->ssd_block_manager);
-  // FreeNodeManager(mix_fs_inofo->inode_manager);
+  DestorySsdAccessor(mix_fs_inofo->ssd_accessor);
+  nvm_allocator_destroy(mix_fs_inofo->nvm_allocator);
+  FreeSsdBlockManager(mix_fs_inofo->ssd_free_block_manager);
+  DestoryNodeManager(mix_fs_inofo->inode_manager);
   // FreeSsaManager(mix_fs_inofo->ssa_manager);
-  // TODO(): 关闭设备句柄(即模拟NVM的访问器、分配器)
-  // FreeNvmAllocator(mix_fs_inofo->nvm_allocator);
   // FreeNvmAccessor(mix_fs_inofo->nvm_accessor);
   MixfsUnlock(mix_fs_inofo);
   rtems_recursive_mutex_destroy(&mix_fs_inofo->lock);
@@ -197,7 +196,7 @@ void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
 
 int MixfsUtimens(const rtems_filesystem_location_info_t *loc,
                  struct timespec times[2]) {
-  IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
   // int ret = Utime(node, *times);
   // return ret;
 }
@@ -206,7 +205,8 @@ int MixfsUtimens(const rtems_filesystem_location_info_t *loc,
 // ! mknod 的特异版本，比 mknod 多一个写入链接内容到文件数据
 int MixfsSymlink(const rtems_filesystem_location_info_t *parentloc,
                  const char *name, size_t namelen, const char *target) {
-  IMFS_jnode_t *parent_node = (IMFS_jnode_t *)parentloc->node_access;
+  mixfs_inode_head_t *parent_node =
+      (mixfs_inode_head_t *)parentloc->node_access;
 
   // TODO(): 是否需要 node 提供一个特定的接口，或者在这里实现？
 }
@@ -214,7 +214,7 @@ int MixfsSymlink(const rtems_filesystem_location_info_t *parentloc,
 // TODO(): 读取符号
 ssize_t MixfsReadlink(const rtems_filesystem_location_info_t *loc, char *buf,
                       size_t bufsize) {
-  IMFS_jnode_t *node = (IMFS_jnode_t *)loc->node_access;
+  mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
 
   // TODO(): 是否需要 node 提供一个特定的接口，或者在这里实现？
 }
@@ -223,18 +223,13 @@ int MixfsRename(const rtems_filesystem_location_info_t *oldparentloc,
                 const rtems_filesystem_location_info_t *oldloc,
                 const rtems_filesystem_location_info_t *newparentloc,
                 const char *name, size_t namelen) {
-  IMFS_jnode_t *oldparent_node = (IMFS_jnode_t *)oldparentloc->node_access;
-  IMFS_jnode_t *newparent_node = (IMFS_jnode_t *)newparentloc->node_access;
-  IMFS_jnode_t *old_node = (IMFS_jnode_t *)oldloc->node_access;
+  mixfs_inode_head_t *oldparent_node =
+      (mixfs_inode_head_t *)oldparentloc->node_access;
+  mixfs_inode_head_t *newparent_node =
+      (mixfs_inode_head_t *)newparentloc->node_access;
+  mixfs_inode_head_t *old_node = (mixfs_inode_head_t *)oldloc->node_access;
 
-  // TODO(): 从旧目录删除节点
-  // ret = del_entry(oldparent_node, entry_off);
-
-  // TODO(): 旧节点变成新节点
-  // IMFS_jnode_t *new_node = rename(old_node, name, namelen);
-
-  // TODO(): 添加新节点到新目录
-  // ret = add_entry(newparent_node, new_node, name, namelen);
+  // TODO(): 使用 link 和 unlink
 
   // return ret;
 }
