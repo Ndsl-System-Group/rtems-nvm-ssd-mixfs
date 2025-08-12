@@ -90,14 +90,7 @@ MixFsInfo* InitMixFsInfo(void) {
   }
   mix_fs_info->ssd_free_block_manager = ssd_free_block_manager;
 
-  NvmAllocator* nvm_allocator = nvm_allocator_create(kNvmBasePtr, kNvmLength);
-  if (nvm_allocator == NULL) {
-    printf("fail to init NvmAllocator\n");
-    goto fail;
-  }
-  mix_fs_info->nvm_allocator = nvm_allocator;
-
-  NodeManager* inode_manager = InitNodeManager(nvm_allocator);
+  NodeManager* inode_manager = InitNodeManager();
   if (inode_manager == NULL) {
     printf("fail to init NodeManager\n");
     goto fail;

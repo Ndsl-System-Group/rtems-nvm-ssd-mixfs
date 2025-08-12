@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "const_def.h"
 #include "fs_operations.h"
 #include "mixfs.h"
 
@@ -14,6 +15,13 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
   int ret = 0;
 
   MixFsInfo* mix_fs_info = InitMixFsInfo();
+
+  // TODO(): 传入 node 区域的线性地址
+  int ret = nvm_allocator_create(mix_fs_info->super_block->inode_section_offset,
+                                 kNvmLength);
+  if (ret != 0) {
+    printf("fail to init NvmAllocator\n");
+  }
 
   mixfs_dinode_t* root_dir = mix_fs_info->root_dir;
 

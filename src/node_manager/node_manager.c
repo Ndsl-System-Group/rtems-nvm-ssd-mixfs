@@ -16,7 +16,6 @@ NodeManager* InitNodeManager(NvmAllocator* nvm_allocator) {
     return NULL;
   }
 
-  node_manager->nvm_allocator = nvm_allocator;
   node_manager->valid = true;
   return node_manager;
 };
@@ -28,32 +27,26 @@ void DestoryNodeManager(NodeManager* this) {
   free(this);
 };
 
-mixfs_dinode_t* AllocDirNode(NodeManager* this) {
-  if (this == NULL || this->valid == false) {
-    return NULL;
-  }
-  void* nvm_ptr = nvm_malloc(this->nvm_allocator, kDirNodeSize);
+mixfs_dinode_t* AllocDirNode() {
+  void* nvm_ptr = nvm_malloc(kDirNodeSize);
   return (mixfs_dinode_t*)nvm_ptr;
 };
 
-mixfs_finode_t* AllocFileNode(NodeManager* this) {
-  if (this == NULL || this->valid == false) {
-    return NULL;
-  }
-  void* nvm_ptr = nvm_malloc(this->nvm_allocator, kFileNodeSize);
+mixfs_finode_t* AllocFileNode() {
+  void* nvm_ptr = nvm_malloc(kFileNodeSize);
   return (mixfs_finode_t*)nvm_ptr;
 };
 
-void FreeDirNode(NodeManager* this, mixfs_dinode_t* dir_node_ptr) {
-  if (this == NULL || this->valid == false || dir_node_ptr == NULL) {
+void FreeDirNode(mixfs_dinode_t* dir_node_ptr) {
+  if (dir_node_ptr == NULL) {
     return;
   }
-  nvm_free(this->nvm_allocator, dir_node_ptr);
+  nvm_free(dir_node_ptr);
 };
 
 void FreeFileNode(NodeManager* this, mixfs_finode_t* file_node_ptr) {
-  if (this == NULL || this->valid == false || file_node_ptr == NULL) {
+  if (file_node_ptr == NULL) {
     return;
   }
-  nvm_free(this->nvm_allocator, file_node_ptr);
+  nvm_free(file_node_ptr);
 };

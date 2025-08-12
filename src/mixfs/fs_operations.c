@@ -183,7 +183,7 @@ void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
 
   // TODO(): 销毁内存上的管理器
   DestorySsdAccessor(mix_fs_inofo->ssd_accessor);
-  nvm_allocator_destroy(mix_fs_inofo->nvm_allocator);
+  nvm_allocator_destroy();
   FreeSsdBlockManager(mix_fs_inofo->ssd_free_block_manager);
   DestoryNodeManager(mix_fs_inofo->inode_manager);
   // FreeSsaManager(mix_fs_inofo->ssa_manager);

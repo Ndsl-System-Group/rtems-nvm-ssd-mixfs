@@ -21,7 +21,6 @@ typedef struct MixFsInfo {
   SsdAccessor* ssd_accessor;  // 使用内存模拟 SSD
 
   SsdFreeBlockManager* ssd_free_block_manager;
-  NvmAllocator* nvm_allocator;
   NodeManager* inode_manager;
   Ssa* ssa;
 
