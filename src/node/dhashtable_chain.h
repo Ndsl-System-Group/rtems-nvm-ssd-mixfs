@@ -57,6 +57,6 @@ int hashtable_chain_update(
 );
 
 ht_chain_node_t* 
-hashtable_chain_get_ht_node(ht_chain_node_t* head, uint32_t entry_off);
+hashtable_chain_get_ht_node(ht_chain_node_t* head, uint32_t *entry_off);
 
 #endif
