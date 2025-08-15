@@ -34,21 +34,19 @@ typedef struct mixfs_inode_head_t{
 
   uint16_t links;              //硬链接计数
   uint16_t mode;               //文件模式：包含文件类型（如普通文件、目录）和访问权限。 
-  uint32_t reference_count;    //内存引用计数
-  off_t size;                  //文件大小（字节）
-  // char name[MIXFS_FILENAME_MAX + 1];  //文件名，同目录项里面的name
+  uint16_t reference_count;    //内存引用计数
+  
+  uint16_t block_offset;       //块内偏移量：最后一个数据块中有效数据的字节数。
+  uint32_t block_count;        //文件数据占用的逻辑块总数。
 
   uint32_t std_uid;            //文件所有者的用户标识符
   uint32_t std_gid;            //文件所有者的组标识符。
 
-  uint16_t block_offset;       //块内偏移量：最后一个数据块中有效数据的字节数。
-  uint32_t block_count;        //文件数据占用的逻辑块总数。
+  off_t size;                  //文件大小（字节）
 
   mixfs_time atime;            //最后一次访问文件的时间
   mixfs_time mtime;            //最后一次修改文件的时间
   mixfs_time ctime;            //最后一次修改 inode 的时间
-
-  // void* next;
 
 } mixfs_inode_head_t;
 
@@ -99,8 +97,9 @@ typedef struct mixfs_finode
 typedef struct mixfs_dir_inode_t
 {
   mixfs_inode_head_t inode_head;
-  HashTable_t hash_table; // 哈希表结构体，包含多个 HashNode_t 结构体的数组和计数器
-
+  void* ht_chain;             // 当dinode的目录项不够存的时候。用于存放新分配的hash表
+  HashTable_t hash_table; // 哈希表结构体
+  
 } mixfs_dinode_t;
 
 
@@ -240,13 +239,16 @@ static inline void mixfs_node_set_atime_ctime_mtime(mixfs_inode_head_t* node_hea
 // 函数声明
 ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer, size_t count);
 void mixfs_dir_fstat(MixFsInfo *fs,  mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino);
+int dinode_get_dirent_count(mixfs_dinode_t* dinode);
+int dinode_get_sum_entries(mixfs_dinode_t* dinode);
 
 
 bool is_dir(void* node);
 bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node,  const char* token);
 bool check_flag(void* node, uint16_t flags);
 int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off);
-int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen);
+int add_entry(mixfs_dinode_t* dir_node,  mixfs_ino entry_ino,  const char *name, size_t namelen, uint16_t mode);
+mixfs_ino find_entry(mixfs_dinode_t* dir_node, const char* name, uint32_t *entry_off);
 int mixfs_fchomd(void* node, uint16_t mode);
 int mixfs_chown(void* node, uint32_t owner, uint32_t group);
 int release_reference(void* node);

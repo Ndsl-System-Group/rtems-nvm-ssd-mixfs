@@ -22,7 +22,7 @@ int mixfs_link(
         return ENOTSUP;
     }
 
-    int rc = add_entry(parent_node, (void *)target_ino, new_name, new_name_len);
+    int rc = add_entry(parent_node, target_ino, new_name, new_name_len, target_node_head->mode);
     if(rc > 0){
         return rc;
     }

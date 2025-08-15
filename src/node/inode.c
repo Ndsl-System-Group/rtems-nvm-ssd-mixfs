@@ -10,6 +10,7 @@
 #include "inode.h"
 #include "hashtable.h"
 #include "node_manager/node_manager.h"
+#include "dhashtable_chain.h"
 
 /**
  * @brief 检查给定的节点是否为目录。
@@ -28,6 +29,20 @@ bool is_dir(void* node){
     return true;
   else
     return false;
+}
+
+// 在dinode 里面查找某个目录项
+// 如果不想接收 entry_off ，可以将该字段填NULL
+mixfs_ino find_entry(mixfs_dinode_t* dir_node, const char* name, uint32_t *entry_off){
+   mixfs_ino entry_ino;
+
+    //在 dinode 节点内部的 hash 表查找 ino 号
+    entry_ino = find(&dir_node->hash_table, name, entry_off);   
+    if(entry_ino == EMPTY_INO){
+      //如果在 dinode 节点内部的 hash 表找不到，那么就去扩展的 hash 表里面查找
+      entry_ino = hashtable_chain_find_ino(dir_node->ht_chain, name, entry_off);
+    }
+    return entry_ino;
 }
 
 
@@ -61,7 +76,7 @@ bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, const char*
   }
 
   uint32_t entry_off;
-  mixfs_ino entry_ino = find(&dir_node->hash_table, token, &entry_off);   //找到ino号
+  mixfs_ino entry_ino = find_entry(dir_node, token, &entry_off);   //在 dinode 节点内部的 hash 表查找 ino 号
   if(entry_ino == EMPTY_INO){
     printf("FindEntryInDirNode: no token: %s\n",token);
     errno = ENOENT;
@@ -84,6 +99,7 @@ bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, const char*
   }
   else{
     printf("FindEntryInDirNode: file type not support \n");
+    errno = ENOTSUP;
     return false;
   }
 
@@ -141,12 +157,19 @@ int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off){
     return EINVAL;
   }
 
+  int res;
+
+  // 当前的 dinode 目录项很可能超过了 MAX_HASH_TABLE_SIZE，去扩展的 hash 表里面删除
   if(entry_off >= MAX_HASH_TABLE_SIZE){
-    printf("del_entry: entry_off out of range \n");
-    return EINVAL;
+    res = hashtable_chain_del_by_off(&dir_node->ht_chain, entry_off-MAX_HASH_TABLE_SIZE);
+    if(res){    // 删除失败
+      printf("del_entry: entry_off out of range \n");
+      return res;
+    }
+    return 0; // 删除成功
   }
 
-  int res = delete_by_off(&dir_node->hash_table, entry_off);
+  res = delete_by_off(&dir_node->hash_table, entry_off);
   if(res > 0){
     if(res == ENOENT){
       printf("del_entry: offset: %d has no entry \n",entry_off);
@@ -171,14 +194,14 @@ int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off){
  * @return 0 成功；非 0 失败，返回相应的errno。
  * 
  */
-int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, size_t namelen){
+int add_entry(mixfs_dinode_t* dir_node, 
+   mixfs_ino  entry_ino,  
+   const char *name, 
+   size_t     namelen, 
+   uint16_t   mode
+){
   if(!dir_node){
     printf("add_entry: dir_inode is NULL\n");
-    return EINVAL;
-  }
-
-  if(!entry_node){
-    printf("add_entry: entry_node is NULL \n");
     return EINVAL;
   }
 
@@ -187,14 +210,26 @@ int add_entry(mixfs_dinode_t* dir_node,  void* entry_node,  const char *name, si
     return EINVAL;
   }
 
-  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)entry_node;
+  // 先查看扩展的链表上面是否存在这个目录项。
+  uint32_t entry_off;
+  mixfs_ino temp_ino = find_entry(dir_node, name, &entry_off);
+  if(temp_ino != EMPTY_INO && temp_ino != DELETED_INO){
+    printf("add_entry: name: '%s' already exists\n", name);
+    return EEXIST;
+  }
+
   int res = insert(&dir_node->hash_table,
                    name,
                    namelen, 
-                   MIXFS_GET_INO_FROM_HEAD_PTR(node_head), 
-                   node_head->mode);
-  if(res > 0){
-    if (res == EEXIST) {
+                   entry_ino, 
+                   mode);
+  if(res != 0){
+    if(res == ENOSPC){
+      // dinode 内部的 hash 表存不下，那么存入扩展 hash表
+      res = hashtable_chain_insert_entry(&dir_node->ht_chain, name, namelen,entry_ino, mode);
+      return res;
+    }
+    else if (res == EEXIST) {
       printf("add_entry: name: '%s' already exists\n", name);
     } else {
       printf("add_entry: failed to insert '%s', err=%d\n", name, res);
@@ -286,7 +321,7 @@ int release_reference(void* node){
 
 
 static int mixfs_create_dinode(mixfs_ino *d_ino, uint16_t mode){
-  mixfs_ino ino = AllocDirNodeID();
+  mixfs_ino ino = AllocDirNode();
   if(ino == EMPTY_INO || ino == DELETED_INO){
     printf("mixfs_node_init: ino: %lu is invalid\n", ino);
     return EINVAL;
@@ -303,6 +338,8 @@ static int mixfs_create_dinode(mixfs_ino *d_ino, uint16_t mode){
   dinode_ptr->inode_head.std_gid = getegid();  //imfs使用getgid()，rfs使用getegid ()
   dinode_ptr->inode_head.size = D_INODE_SIZE;  //TODO:待定
 
+  dinode_ptr->ht_chain = NULL;
+
   //获取当前时间
   mixfs_node_set_atime_ctime_mtime(&dinode_ptr->inode_head);
 
@@ -312,7 +349,7 @@ static int mixfs_create_dinode(mixfs_ino *d_ino, uint16_t mode){
 
 
 static int mixfs_create_finode(mixfs_ino *f_ino, uint16_t mode){
-  mixfs_ino ino = AllocFileNodeID();
+  mixfs_ino ino = AllocFileNode();
   if(ino == EMPTY_INO || ino == DELETED_INO){
     printf("mixfs_node_init: ino: %lu is invalid\n", ino);
     return EINVAL;
@@ -368,9 +405,9 @@ int mixfs_create_node(
         *sub_ino = d_ino;
 
       mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(d_ino);
-      int ret=insert(&dinode_ptr->hash_table, ".", strlen("."), d_ino, S_IFDIR);
+      int ret=add_entry(dinode_ptr, d_ino, ".", strlen("."), mode);
       if (!ret)   // 根目录的话应该指向自己,比较特殊
-        ret=insert(&dinode_ptr->hash_table, "..", strlen(".."), d_ino, S_IFDIR);    
+        ret=add_entry(dinode_ptr, d_ino, "..", strlen(".."), mode);
       if(ret){ //两个有一个不成功
         return ret;
       }
@@ -388,6 +425,12 @@ int mixfs_create_node(
     return ENOTDIR;
   }
 
+  //父目录里面已经存在了，不做处理
+  uint32_t entry_off;
+  if(find_entry(parent_node,name,&entry_off) != EMPTY_INO){
+    return EEXIST;
+  }
+
   mixfs_ino parent_ino = MIXFS_GET_DINO_FROM_PTR(parent_node);
 
   if(S_ISDIR(mode)){  // 初始化目录inode
@@ -401,21 +444,22 @@ int mixfs_create_node(
       *sub_ino = d_ino;
 
     // 向新的dinode里面添加2个目录项
-    int ret=insert(&dinode_ptr->hash_table, ".", strlen("."), d_ino, S_IFDIR);
+    int ret=add_entry(dinode_ptr,d_ino, ".", strlen("."), mode);
     if (!ret)
-      ret=insert(&dinode_ptr->hash_table, "..", strlen(".."), parent_ino, S_IFDIR);
+      ret=add_entry(dinode_ptr, parent_ino, "..", strlen(".."), parent_node->inode_head.mode);
     if(ret){ //两个有一个不成功
       return ret;
     }
 
     // 向父目录里面添加我们刚刚创建的dinode目录项
-    ret= insert(&parent_node->hash_table, name, namelen, d_ino, S_IFDIR);
+    ret=add_entry(parent_node, d_ino, name, namelen, mode);
     if(ret){
       return ret;
     }
 
     // 父目录的links++
-    parent_node->inode_head.links++;
+    uint16_t links = mixfs_get_links(&parent_node->inode_head) + 1;
+    mixfs_set_links(&parent_node->inode_head, links);
 
     // 更新父目录的时间
     mixfs_node_set_atime_mtime(&parent_node->inode_head);
@@ -432,7 +476,7 @@ int mixfs_create_node(
       *sub_ino = f_ino;
 
     // 向父目录里面添加我们刚刚创建的dinode目录项
-    int ret= insert(&parent_node->hash_table, name, namelen, f_ino, S_IFREG);
+    int ret=add_entry(parent_node, f_ino, name, namelen, mode);
     if(ret){
       return ret;
     }
@@ -463,6 +507,7 @@ int mixfs_inode_free(mixfs_ino node_ino){
     mixfs_inode_head_t* node_head = MIXFS_GET_INODE_HEAD_PTR(node_ino);
     if(S_ISDIR(node_head->mode)){ // 释放目录inode
       mixfs_dinode_t* dinode_ptr = MIXFS_GET_DINODE_PTR(node_ino);
+      hashtable_chain_free(&dinode_ptr->ht_chain);
       FreeDirNode(dinode_ptr);
       return 0;
     }
@@ -484,26 +529,39 @@ int mixfs_inode_free(mixfs_ino node_ino){
  * @return true 如果目录为空，false 如果目录不为空或发生错误。
  * 
  */
-bool mixfs_dir_empty(mixfs_dinode_t* dinode){
-  uint16_t hash_entry_count = hashtable_get_entry_count(&dinode->hash_table);
-  if(hash_entry_count > 3){ //除了 "." 和 ".." 还有其他目录项
-    return false;
-  }
-
-  for(uint16_t i=0; i<MAX_HASH_TABLE_SIZE; i++){
-    HashNode_t* entry=&dinode->hash_table.entries[i];
-
-    if(entry->ino != EMPTY_INO && entry->ino != DELETED_INO){ //hash表的条目有效
-      if(strcmp(entry->name, ".")==0){
-        continue;
-      }
-
-      if(strcmp(entry->name, "..")==0){
-        continue;
-      }
-      
+bool mixfs_dir_empty(mixfs_dinode_t* dinode) {
+    if(!dinode){
+      errno = EINVAL;
       return false;
     }
-  }
-  return true;
+  
+    int dirent_count = dinode_get_dirent_count(dinode);
+    if(dirent_count >= 3){ //除了 "." 和 ".." 还有其他目录项
+      return false;
+    }
+
+    HashTable_t* table = &dinode->hash_table; // 主hash表
+    ht_chain_node_t* node = (ht_chain_node_t*)dinode->ht_chain;
+    while (table) {
+        for (uint16_t i = 0; i < MAX_HASH_TABLE_SIZE; i++) {
+            HashNode_t* entry = &table->entries[i];
+            
+            if (entry->ino != EMPTY_INO && entry->ino != DELETED_INO) {
+                // 忽略 "." 和 ".."
+                if (strcmp(entry->name, ".") == 0 || strcmp(entry->name, "..") == 0) {
+                    continue;
+                }
+                return false; // 找到非 "." 和 ".." 的有效目录项
+            }
+        }
+        if(node == NULL){
+          return true;
+        }
+        else{
+          table= &node->extra_hashtable;
+          node = node->next; // 遍历扩展hash表
+        }
+    }
+
+    return true; // 没有有效目录项
 }

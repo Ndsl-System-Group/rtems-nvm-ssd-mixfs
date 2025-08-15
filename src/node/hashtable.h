@@ -8,7 +8,7 @@
 typedef uint64_t mixfs_ino;
 
 #define MIXFS_FILENAME_MAX 63  // 定义一个合理的最大文件名长度
-#define MAX_HASH_TABLE_SIZE 50 // 一个目录 inode 内最多存 13 个文件
+#define MAX_HASH_TABLE_SIZE 54 // 一个目录 inode 内最多存 54 个文件
 #define EMPTY_INO   0 // 一个特殊的 inode 值表示空槽
 #define DELETED_INO 0xFFFFFFFF // 被删除的inode
 

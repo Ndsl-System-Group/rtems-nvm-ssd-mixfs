@@ -32,7 +32,8 @@ mixfs_ino find(HashTable_t *table, const char *name, uint32_t* entry_off) {
 
     // 如果槽位不是已删除状态，并且文件名匹配
     if (entry->ino != DELETED_INO && strcmp(entry->name, name) == 0) {
-      *entry_off = index;
+      if(entry_off)
+         *entry_off = index;
       return entry->ino; // Found!
     }
 
