@@ -46,7 +46,7 @@ int mixfs_ulink(
     mixfs_inode_head_t* target_node_head = MIXFS_GET_INODE_HEAD_PTR(target_ino);
     bool dir = S_ISDIR(mixfs_get_node_mode(target_node_head));
     uint16_t links;
-    int rc;
+    int rc = 0;
 
     if(dir){
         mixfs_dinode_t* dinode = MIXFS_GET_DINODE_PTR(target_ino);

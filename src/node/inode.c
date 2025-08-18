@@ -392,7 +392,7 @@ int mixfs_create_node(
   const char      *name, 
   size_t          namelen)
 {
-  int rc;
+  int rc = 0;
 
   if(!parent_node){ 
     if(S_ISDIR(mode)){   // 创建根目录节点
