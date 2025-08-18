@@ -364,12 +364,17 @@ static int mixfs_create_finode(mixfs_ino *f_ino, uint16_t mode){
   finode_ptr->inode_head.reference_count = 0;
   finode_ptr->inode_head.std_uid = geteuid();  //imfs使用getuid()，rfs使用geteuid ()
   finode_ptr->inode_head.std_gid = getegid();  //imfs使用getgid()，rfs使用getegid ()
-  finode_ptr->inode_head.size = D_INODE_SIZE;  //TODO:待定
+  finode_ptr->inode_head.size = 0;  //TODO:待定
+  finode_ptr->inode_head.block_count = 0;
+  finode_ptr->inode_head.block_offset = 0;
+
 
   //获取当前时间
    mixfs_node_set_atime_ctime_mtime(&finode_ptr->inode_head);
 
   // TODO: finode的私有数据初始化。比如说mapping table，data buffer
+  for (int b = 0; b < FIRST_FINODE_TABLE_SIZE; b++)
+    finode_ptr->data.mapping_table[b] = 0;
   return 0;
 }
 

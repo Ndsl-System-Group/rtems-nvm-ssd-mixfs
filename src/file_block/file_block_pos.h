@@ -1,7 +1,10 @@
 #ifndef MIXFS_FILE_BLOCK_POS_H  
 #define MIXFS_FILE_BLOCK_POS_H
 
-#include "mixfs/mixfs.h"
+#include <fcntl.h>
+
+struct MixFsInfo;
+typedef struct MixFsInfo MixFsInfo;
 
 //文件块号
 typedef uint32_t mixfs_file_block_no;
@@ -9,7 +12,8 @@ typedef uint32_t mixfs_file_block_no;
 typedef uint32_t mixfs_file_block_off;
 
 /**
- * 块位置由块编号乘以块大小再加上偏移量得到。
+ * 文件位置
+ * 绝对位置由块编号乘以块大小再加上偏移量得到。
    block 字段用于存储该位置对应的块编号，作为查找缓存。
  */
 typedef struct mixfs_file_block_pos
@@ -31,27 +35,27 @@ typedef struct mixfs_file_block_pos
 
 } mixfs_file_block_pos;
 
-// /**
-//  * 给出 绝对位置 计算 块号和块内偏移
-//  *
-//  * @param[in] fs 
-//  * @param[in] pos is the position as an absolute offset from the start.
-//  * @param[out] bpos is a pointer to the block position to fill in.
-//  */
-// void mixfs_file_block_get_bpos (MixFsInfo*  fs,
-//                                 mixfs_pos           pos,//TODO
-//                                 mixfs_file_block_pos*    bpos);
+/**
+ * 给出 绝对位置 计算 块号和块内偏移
+ *
+ * @param[in] fs 
+ * @param[in] pos is the position as an absolute offset from the start.
+ * @param[out] bpos is a pointer to the block position to fill in.
+ */
+void mixfs_file_block_get_bpos (MixFsInfo*  fs,
+                                off_t           pos,
+                                mixfs_file_block_pos*  bpos);
 
-// /**
-//  * 给出 块位置 计算 绝对位置.
-//  *
-//  * @param[in] fs
-//  * @param[out] bpos is a pointer to the block position to fill in.
-//  *
-//  * @retval offset The absolute offset.
-//  */
-// mixfs_pos mixfs_file_block_get_pos (MixFsInfo* fs,//TODO
-//                                     mixfs_file_block_pos* bpos);
+/**
+ * 给出 块位置 计算 绝对位置.
+ *
+ * @param[in] fs
+ * @param[out] bpos is a pointer to the block position to fill in.
+ *
+ * @retval offset The absolute offset.
+ */
+off_t mixfs_file_block_get_pos (MixFsInfo* fs,
+                                mixfs_file_block_pos* bpos);
 
 
 /**
@@ -64,7 +68,6 @@ typedef struct mixfs_file_block_pos
   do { (_lhs)->bno = (_rhs)->bno; \
        (_lhs)->boff = (_rhs)->boff; \
        (_lhs)->block = (_rhs)->block; } while (0)
-
 
 /**
  *
@@ -89,11 +92,18 @@ typedef struct mixfs_file_block_size
   mixfs_file_block_no count;
 
   /**
-   * 最后一个块的kuai内的偏移量。偏移量为 0 表示整个块，即下一个未分配块的第一个字节
+   * 最后一个块的块内的偏移量。偏移量为 0 表示整个块，即下一个未分配块的第一个字节
    */
   mixfs_file_block_off offset;
 
 } mixfs_file_block_size;
+
+/**
+ * Copy a block size.
+ */
+#define mixfs_file_block_copy_size(_lhs, _rhs) \
+  do { (_lhs)->count = (_rhs)->count; \
+       (_lhs)->offset = (_rhs)->offset; } while (0)
 
 /**
  * 是最后一个块吗？
@@ -125,7 +135,7 @@ typedef struct mixfs_file_block_size
        if ((_b)->boff) --(_b)->bno; } while (0)
 
 /**
- * 两个大小是否相等？
+ * 两个文件大小是否相等？
  */
 #define mixfs_file_block_size_equal(_lhs, _rhs) \
   (((_lhs)->count == (_rhs)->count) && ((_lhs)->offset == (_rhs)->offset))
@@ -142,5 +152,22 @@ mixfs_file_block_set_size_zero (mixfs_file_block_size* size)
   size->count = 0;
   size->offset = 0;
 }
+
+/**
+ * （文件）大小的绝对位置，计算块数量和偏移量（block_size）
+ */
+void mixfs_file_block_get_block_size (MixFsInfo*  fs,
+                                      off_t           pos,
+                                      mixfs_file_block_size*   size);
+
+/**
+ * 根据块数量和偏移量计算（文件）大小的绝对位置。
+ * 如果块计数为 0，则大小为 0。
+ * 如果块数大于 0 且偏移量为 0，则大小为块数乘以块大小；
+ * 如果偏移量不为 0，则大小为最后一个块内的偏移量。
+ * 例如，若块数为 1 且偏移量为 0，则大小为块大小；若块数为 1 且偏移量为 100，则大小为 100。
+ */
+off_t mixfs_file_block_get_size (MixFsInfo* fs,
+                                 mixfs_file_block_size*  size);
 
 #endif
