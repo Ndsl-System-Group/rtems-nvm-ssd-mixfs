@@ -5,6 +5,7 @@
 
 #include "mixfs.h"
 #include "node/inode.h"
+#include "node/link.h"
 
 // ****************************** Private API ******************************
 
@@ -58,6 +59,7 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
   // rtems_filesystem_eval_path_restart(ctx, &fs2_root_loc);
 
   if (!rtems_filesystem_eval_path_has_path(ctx)) {
+    currentloc->node_access_2 = token;  // TODO(): token 的生命周期？
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_DONE;
   }
 
@@ -104,7 +106,10 @@ int MixfsRmnod(const rtems_filesystem_location_info_t *parentloc,
     return EACCES;
   }
 
-  // TODO(): 按照规范使用 unlink 来删除目录项
+  uint32_t entry_offset;
+  find_entry(parent_node, loc->node_access_2, &entry_offset);
+  // TODO(): 对传入的名字处理是否有越界风险？
+  mixfs_ulink(parent_node, node, entry_offset, mixfs_unlink_dir_allowed);
 }
 
 int MixfsFchmod(const rtems_filesystem_location_info_t *loc, mode_t mode) {
@@ -219,6 +224,7 @@ ssize_t MixfsReadlink(const rtems_filesystem_location_info_t *loc, char *buf,
   // TODO(): 是否需要 node 提供一个特定的接口，或者在这里实现？
 }
 
+// TODO(): 返回值的标准
 int MixfsRename(const rtems_filesystem_location_info_t *oldparentloc,
                 const rtems_filesystem_location_info_t *oldloc,
                 const rtems_filesystem_location_info_t *newparentloc,
@@ -229,9 +235,23 @@ int MixfsRename(const rtems_filesystem_location_info_t *oldparentloc,
       (mixfs_inode_head_t *)newparentloc->node_access;
   mixfs_inode_head_t *old_node = (mixfs_inode_head_t *)oldloc->node_access;
 
-  // TODO(): 使用 link 和 unlink
+  mixfs_ino old_parent_ino = MIXFS_GET_INO_FROM_HEAD_PTR(oldparent_node);
+  mixfs_ino new_parent_ino = MIXFS_GET_INO_FROM_HEAD_PTR(newparent_node);
+  mixfs_ino old_node_ino = MIXFS_GET_INO_FROM_HEAD_PTR(old_node);
 
-  // return ret;
+  if (mixfs_link(new_parent_ino, old_node_ino, name, namelen, false)) {
+    return -EFAULT;
+  };
+
+  uint32_t entry_offset;
+  // TODO(): 对传入的名字处理是否有越界风险？
+  find_entry(oldparent_node, oldloc->node_access_2, &entry_offset);
+  if (mixfs_ulink(old_parent_ino, old_node_ino, entry_offset,
+                  mixfs_unlink_dir_allowed)) {
+    return -EFAULT;
+  };
+
+  return 0;
 }
 
 int MixfsStatvfs(const rtems_filesystem_location_info_t *loc,

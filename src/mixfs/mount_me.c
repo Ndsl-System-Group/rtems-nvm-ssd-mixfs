@@ -34,7 +34,7 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
   mt_entry->ops = &kMixfsOps;
 
   rtems_filesystem_location_info_t* rootloc = &mt_entry->mt_fs_root->location;
-  // TODO(): 文件 inode 操作表
+  // TODO(): 文件 inode 操作表(.c 文件还没暴露出 MixFS_dir_handlers)
   // rootloc->handlers = &MixFS_dir_handlers;
   rootloc->node_access = &mix_fs_info->root_dir;
 
