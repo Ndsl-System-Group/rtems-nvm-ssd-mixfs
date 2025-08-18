@@ -19,11 +19,6 @@
 #define F_INODE_SIZE 1024
 #define D_INODE_SIZE 4096
 
-#define FIRST_FINODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_inode_head_t) - sizeof(mixfs_finode_t*))
-#define FINODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_finode_t*))
-#define FIRST_FINODE_TABLE_SIZE (FIRST_FINODE_BUFFER_SIZE / sizeof(uint32_t))
-#define FINODE_TABLE_SIZE (FINODE_BUFFER_SIZE / sizeof(uint32_t))
-
 /**
  * The time in the file system.
  */
@@ -52,43 +47,51 @@ typedef struct mixfs_inode_head_t{
 
 
 // 数据inode里面的映射表项
-typedef struct map_entry_t{
-    uint32_t off;
-    uint32_t lba;
-} map_entry_t;
+// typedef struct map_entry_t{
+//     uint32_t off;
+//     uint32_t lba;
+// } map_entry_t;
 
 
-// 数据inode里面的映射表
-typedef struct file_mapping_table_t{
-    map_entry_t entries[MAX_MAPPING_TABLE_SIZE];
-    uint32_t entry_count;
-} file_mapping_table_t;
+// // 数据inode里面的映射表
+// typedef struct file_mapping_table_t{
+//     map_entry_t entries[MAX_MAPPING_TABLE_SIZE];
+//     uint32_t entry_count;
+// } file_mapping_table_t;
 
+typedef struct mixfs_finode_t mixfs_finode_t;
+typedef struct mixfs_finode_b mixfs_finode_b;
+
+#define FIRST_FINODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_inode_head_t) - sizeof(mixfs_finode_t*))
+#define FINODE_BUFFER_SIZE (F_INODE_SIZE - sizeof(mixfs_finode_t*))
+#define FIRST_FINODE_TABLE_SIZE (FIRST_FINODE_BUFFER_SIZE / sizeof(uint32_t))
+#define FINODE_TABLE_SIZE (FINODE_BUFFER_SIZE / sizeof(uint32_t))
 
 
 /**
  * The file inode.
  */
-typedef struct mixfs_file_inode_t
-{
- 
-  mixfs_inode_head_t inode_head;
-  union
-  {
-    mixfs_file_block_no mapping_table[FIRST_FINODE_TABLE_SIZE];
-    // 小文件直接存放数据
-    char data_buffer[FIRST_FINODE_BUFFER_SIZE]; // 数据缓冲区，用于存储小文件的数据
-  }data;
-
-} mixfs_finode_t;
-
-typedef struct mixfs_finode
+struct mixfs_finode_b
 {
   mixfs_finode_b* next;
 
   mixfs_file_block_no mapping_table[FINODE_TABLE_SIZE];
 
-}mixfs_finode_b;
+};
+
+struct mixfs_finode_t
+{
+ 
+  mixfs_inode_head_t inode_head;
+  mixfs_finode_b* next;
+  union
+  {
+    mixfs_file_block_no mapping_table[FIRST_FINODE_TABLE_SIZE];
+    // // 小文件直接存放数据
+    // char data_buffer[FIRST_FINODE_BUFFER_SIZE]; // 数据缓冲区，用于存储小文件的数据
+  }data;
+
+};
 
 
 /**

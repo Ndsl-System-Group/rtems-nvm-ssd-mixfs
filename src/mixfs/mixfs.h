@@ -31,6 +31,7 @@ typedef struct MixFsInfo {
   rtems_chain_control buffers;
   uint32_t buffers_count;
 
+  rtems_chain_control file_shares;
 } MixFsInfo;
 
 // ****************************** Public API ******************************

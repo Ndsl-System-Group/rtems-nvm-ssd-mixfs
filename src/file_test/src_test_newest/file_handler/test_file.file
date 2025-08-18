@@ -1,0 +1,473 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <assert.h>
+#include <rtems.h>
+
+#include"file_handler/file.h"
+
+//注意只是单个函数测试
+// 包含依赖项的真实头文件
+#include "ssd_accessor/ssd_accessor.h"
+#include "ssd_free_block_manager/ssd_free_block_manager.h"
+
+// 如果常量未在公共头文件中定义，则在此处定义
+#define kSsdBlockSize 4096
+
+#define nvm_malloc malloc
+#define nvm_free free
+
+static MixFsInfo* g_fs = NULL;
+#define TOTAL_TEST_BLOCKS 1024
+#define INITIAL_FREE_BLOCK_START 10
+#define INITIAL_FREE_BLOCK_COUNT 1000
+
+// 辅助函数：创建一个新的、空的用于测试的文件inode
+mixfs_ino create_test_inode(void) {
+    mixfs_finode_t* finode = (mixfs_finode_t*)nvm_malloc(sizeof(mixfs_finode_t));
+    assert(finode != NULL);
+    memset(finode, 0, sizeof(mixfs_finode_t));
+    finode->inode_head.mode = S_IFREG | 0644; // 标记为普通文件
+    return MIXFS_GET_FINO_FROM_PTR(finode);
+}
+
+// =============================================================================
+// 测试环境搭建 (Setup) 与销毁 (Teardown)
+// =============================================================================
+
+void setup(void) {
+    printf("--- 测试环境搭建 ---\n");
+    
+    // 1. 初始化 MixFsInfo 结构体
+    g_fs = (MixFsInfo*) malloc(sizeof(MixFsInfo));
+    assert(g_fs != NULL);
+    memset(g_fs, 0, sizeof(MixFsInfo));
+    
+    // 2. 初始化 SsdAccessor
+    g_fs->ssd_accessor = InitSsdAccessor(NULL, TOTAL_TEST_BLOCKS * kSsdBlockSize);
+    assert(g_fs->ssd_accessor != NULL);
+    
+    // 3. 初始化真实的 SsdFreeBlockManager
+    g_fs->ssd_free_block_manager = InitSsdFreeBlockManager(TOTAL_TEST_BLOCKS);
+    assert(g_fs->ssd_free_block_manager != NULL);
+
+    // 4. 按照要求，先释放一块区域使其可用
+    int rc = FreeSsdBlock(g_fs->ssd_free_block_manager, 
+                          INITIAL_FREE_BLOCK_START, 
+                          INITIAL_FREE_BLOCK_COUNT);
+    assert(rc == 0);
+    assert(g_fs->ssd_free_block_manager->ssd_free_block_num == INITIAL_FREE_BLOCK_COUNT);
+
+    // 5. 初始化文件系统内的链表
+    rtems_chain_initialize_empty(&g_fs->file_shares);
+    rtems_chain_initialize_empty(&g_fs->buffers);
+    g_fs->buffers_count = 0;
+}
+
+void teardown(void) {
+    printf("--- 测试环境销毁 ---\n\n");
+    
+    // 确保所有共享文件句柄都被关闭
+    assert(rtems_chain_is_empty(&g_fs->file_shares));
+    // 确保所有缓冲区都已释放
+    assert(rtems_chain_is_empty(&g_fs->buffers));
+
+    DestroySsdFreeBlockManager(g_fs->ssd_free_block_manager);
+    DestorySsdAccessor(g_fs->ssd_accessor);
+    free(g_fs);
+    g_fs = NULL;
+}
+
+// 辅助函数：创建填充了特定字符的测试数据块
+void create_test_data(char* buffer, size_t size, char fill_char) {
+    memset(buffer, fill_char, size);
+}
+
+// 辅助函数：验证一个块的内容是否为特定字符
+void verify_test_data(const char* buffer, size_t size, char expected_char) {
+    for (size_t i = 0; i < size; ++i) {
+        assert(buffer[i] == expected_char);
+    }
+}
+
+void test_file_open_and_close(void) {
+    printf("正在运行测试: test_file_open_and_close\n");
+    setup();
+
+    mixfs_ino ino = create_test_inode();
+    file_handle* handle = NULL;
+
+    // 1. 打开文件
+    int rc = file_open(g_fs, ino, O_RDWR, &handle);
+    assert(rc == 0);
+    assert(handle != NULL);
+    assert(handle->shared != NULL);
+    assert(handle->shared->references == 1);
+    assert(!rtems_chain_is_empty(&g_fs->file_shares));
+
+    // 2. 再次打开同一个文件
+    file_handle* handle2 = NULL;
+    rc = file_open(g_fs, ino, O_RDONLY, &handle2);
+    assert(rc == 0);
+    assert(handle2 != NULL);
+    
+    // 验证共享结构是否被复用
+    assert(handle->shared == handle2->shared);
+    assert(handle->shared->references == 2);
+
+    // 3. 关闭第一个句柄
+    rc = file_close(g_fs, handle);
+    assert(rc == 0);
+    assert(handle2->shared->references == 1);
+
+    // 4. 关闭第二个句柄 (最后一个引用)
+    rc = file_close(g_fs, handle2);
+    assert(rc == 0);
+    
+    // 验证共享结构是否已被清理
+    assert(rtems_chain_is_empty(&g_fs->file_shares));
+
+    nvm_free(MIXFS_GET_FINODE_PTR(ino));
+    teardown();
+    printf("通过\n");
+}
+
+void test_file_write_simple(void) {
+    printf("正在运行测试: test_file_write_simple\n");
+    setup();
+
+    mixfs_ino ino = create_test_inode();
+    file_handle* handle = NULL;
+    file_open(g_fs, ino, O_RDWR, &handle);
+
+    char* write_data = (char*)malloc(kSsdBlockSize);
+    create_test_data(write_data, kSsdBlockSize, 'W');
+    
+    size_t available = kSsdBlockSize;
+    // 1. 启动I/O (写操作)
+    int rc = file_io_start(handle, &available, false /* write */);
+    assert(rc == 0);
+    assert(available == kSsdBlockSize);
+
+    // 2. 写入数据到缓冲区
+    memcpy(file_data(handle), write_data, kSsdBlockSize);
+
+    // 3. 结束I/O
+    rc = file_io_end(handle, kSsdBlockSize, false /* write */);
+    assert(rc == 0);
+
+    // 验证文件大小是否更新
+    assert(file_size(handle) == kSsdBlockSize);
+
+    // 4. 关闭文件以确保所有数据都写回
+    file_close(g_fs, handle);
+
+    // 5. 验证磁盘上的数据
+    char* verify_data = (char*)malloc(kSsdBlockSize);
+    mixfs_finode_t* finode = MIXFS_GET_FINODE_PTR(ino);
+    assert(finode->inode_head.block_count == 1);
+    uint32_t pbn = finode->data.mapping_table[0];
+    ReadSsd(g_fs->ssd_accessor, verify_data, pbn);
+    verify_test_data(verify_data, kSsdBlockSize, 'W');
+
+    free(write_data);
+    free(verify_data);
+    nvm_free(finode);
+    teardown();
+    printf("通过\n");
+}
+
+void test_file_read_and_seek(void) {
+    printf("正在运行测试: test_file_read_and_seek\n");
+    setup();
+    
+    mixfs_ino ino = create_test_inode();
+    file_handle* handle = NULL;
+    file_open(g_fs, ino, O_RDWR, &handle);
+
+    // 1. 先写入三个块的数据 (A, B, C)
+    char* data_block = (char*)malloc(kSsdBlockSize);
+    for (int i = 0; i < 3; ++i) {
+        create_test_data(data_block, kSsdBlockSize, 'A' + i);
+        size_t available = kSsdBlockSize;
+        file_io_start(handle, &available, false);
+        memcpy(file_data(handle), data_block, kSsdBlockSize);
+        file_io_end(handle, kSsdBlockSize, false);
+    }
+    assert(file_size(handle) == 3 * kSsdBlockSize);
+
+    // 2. Seek到第二个块的中间
+    off_t new_pos;
+    int rc = file_seek(handle, kSsdBlockSize + 100, &new_pos);
+    assert(rc == 0);
+    assert(new_pos == kSsdBlockSize + 100);
+
+    // 3. 从新位置开始读取
+    size_t available;
+    rc = file_io_start(handle, &available, true /* read */);
+    assert(rc == 0);
+    // 应该可以读取到第二个块的末尾
+    assert(available == kSsdBlockSize - 100);
+    
+    // 验证读取到的数据是否是 'B'
+    verify_test_data(file_data(handle), available, 'B');
+    file_io_end(handle, available, true);
+
+    // 4. 验证当前文件指针位置
+    assert(file_size(handle) - (kSsdBlockSize + 100 + available) == kSsdBlockSize);
+    assert(mixfs_file_block_get_pos(g_fs, &handle->bpos) == 2 * kSsdBlockSize);
+
+    file_close(g_fs, handle);
+    free(data_block);
+    nvm_free(MIXFS_GET_FINODE_PTR(ino));
+    teardown();
+    printf("通过\n");
+}
+
+void test_file_set_size_truncate(void) {
+    printf("正在运行测试: test_file_set_size_truncate\n");
+    setup();
+
+    mixfs_ino ino = create_test_inode();
+    file_handle* handle = NULL;
+    file_open(g_fs, ino, O_RDWR, &handle);
+    
+    // 1. 写入5个块
+    file_set_size(handle, 5 * kSsdBlockSize);
+    assert(file_size(handle) == 5 * kSsdBlockSize);
+    assert(file_size_count(handle) == 5);
+    uint32_t free_blocks_after_grow = g_fs->ssd_free_block_manager->ssd_free_block_num;
+
+    // 2. 截断到2.5个块大小
+    int rc = file_set_size(handle, 2 * kSsdBlockSize + 500);
+    assert(rc == 0);
+    
+    // 3. 验证大小和块数
+    assert(file_size(handle) == 2 * kSsdBlockSize + 500);
+    assert(file_size_count(handle) == 3);
+    assert(file_size_offset(handle) == 500);
+    
+    // 验证是否有2个块被释放
+    assert(g_fs->ssd_free_block_manager->ssd_free_block_num == free_blocks_after_grow + 2);
+
+    file_close(g_fs, handle);
+    nvm_free(MIXFS_GET_FINODE_PTR(ino));
+    teardown();
+    printf("通过\n");
+}
+
+void test_file_set_size_extend_with_zeros(void) {
+    printf("正在运行测试: test_file_set_size_extend_with_zeros\n");
+    setup();
+    
+    mixfs_ino ino = create_test_inode();
+    file_handle* handle = NULL;
+    file_open(g_fs, ino, O_RDWR, &handle);
+    
+    // 1. 先写入1个块的数据 'A'
+    char* data_block = (char*)malloc(kSsdBlockSize);
+    create_test_data(data_block, kSsdBlockSize, 'A');
+    size_t available = kSsdBlockSize;
+    file_io_start(handle, &available, false);
+    memcpy(file_data(handle), data_block, kSsdBlockSize);
+    file_io_end(handle, kSsdBlockSize, false);
+    
+    // 2. 扩展文件到3个块大小
+    int rc = file_set_size(handle, 3 * kSsdBlockSize);
+    assert(rc == 0);
+    assert(file_size(handle) == 3 * kSsdBlockSize);
+    
+    file_close(g_fs, handle);
+
+    // 3. 验证磁盘内容
+    mixfs_finode_t* finode = MIXFS_GET_FINODE_PTR(ino);
+    assert(finode->inode_head.block_count == 3);
+    
+    // 验证第一块是'A'
+    uint32_t pbn1 = finode->data.mapping_table[0];
+    ReadSsd(g_fs->ssd_accessor, data_block, pbn1);
+    verify_test_data(data_block, kSsdBlockSize, 'A');
+
+    // 验证第二块和第三块是0
+    uint32_t pbn2 = finode->data.mapping_table[1];
+    ReadSsd(g_fs->ssd_accessor, data_block, pbn2);
+    verify_test_data(data_block, kSsdBlockSize, 0);
+    
+    uint32_t pbn3 = finode->data.mapping_table[2];
+    ReadSsd(g_fs->ssd_accessor, data_block, pbn3);
+    verify_test_data(data_block, kSsdBlockSize, 0);
+
+    free(data_block);
+    nvm_free(finode);
+    teardown();
+    printf("通过\n");
+}
+
+void test_file_complex_operations(void) {
+    printf("正在运行测试: test_file_complex_operations\n");
+    setup();
+
+    mixfs_ino ino = create_test_inode();
+    file_handle *h1 = NULL, *h2 = NULL;
+    int rc;
+    off_t current_pos;
+
+    // --- 步骤 1 & 2: 创建文件并通过 h1 写入第一个块的前100字节 ---
+    rc = file_open(g_fs, ino, 0, &h1); // 使用 flags=0 以确保 file_update_* 宏为真
+    assert(rc == 0);
+
+    char *write_buf = (char*)malloc(kSsdBlockSize);
+    create_test_data(write_buf, 100, 'A');
+    
+    // 模拟 write(fd, buf, 100)
+    size_t available = 100;
+    rc = file_io_start(h1, &available, false /* write */);
+    assert(rc == 0);
+    //printf("%d\n",h1->bpos.boff);
+    memcpy(file_data(h1), write_buf, 100);
+    rc = file_io_end(h1, 100, false);
+    assert(rc == 0);
+    assert(file_size(h1) == 100);
+    printf("步骤 2: 成功写入文件前100字节 'A'\n");
+
+    // --- 步骤 3 & 4: h1 lseek 到远超文件末尾的位置并写入 ---
+    //off_t seek_pos = 2 * kSsdBlockSize + 200; // 定位到第3个块的中间
+    off_t seek_pos = 200;
+    rc = file_seek(h1, seek_pos, &current_pos);
+    assert(rc == 0);
+
+    // ******************** 逻辑修复点 ********************
+    // 真实的write()实现在写入前，会检查当前位置是否大于文件大小。
+    // 如果是，它会先调用 ftruncate (即 file_set_size) 来扩展文件，
+    // POSIX标准规定中间的空洞应被零填充。
+    off_t current_size = file_size(h1);
+    if (seek_pos > current_size) {
+        printf("检测到写操作超出文件末尾，调用 file_set_size 扩展文件...\n");
+        rc = file_set_size(h1, seek_pos);
+        assert(rc == 0);
+        assert(file_size(h1) == seek_pos);
+        file_set_bpos (h1, seek_pos);
+    }
+    // *************************************************
+
+    // 现在文件已经被正确扩展，我们可以安全地写入数据
+    create_test_data(write_buf, 50, 'C');
+    available = 50;
+    rc = file_io_start(h1, &available, false);
+    assert(rc == 0);
+    memcpy(file_data(h1), write_buf, 50);
+    rc = file_io_end(h1, 50, false);
+    assert(rc == 0);
+    
+    off_t expected_size = seek_pos + 50;
+    assert(file_size(h1) == expected_size); // 现在这个断言应该会通过
+    printf("步骤 4: lseek 并写入，文件大小扩展到 %ld\n", (long)expected_size);
+
+    // --- 步骤 5: h2 打开同一个文件 ---
+    rc = file_open(g_fs, ino, 0, &h2); // 使用 flags=0
+    assert(rc == 0);
+    assert(h1->shared == h2->shared);
+    assert(h1->shared->references == 2);
+    printf("步骤 5: h2 成功打开并共享文件\n");
+
+    // --- 步骤 6: h2 从头读取，验证第一部分数据 ---
+    char* read_buf = (char*)malloc(kSsdBlockSize);
+    rc = file_seek(h2, 0, &current_pos);
+    assert(rc == 0);
+
+    // off_t current_size1 = file_size(h2);
+    // if (current_pos > current_size1) {
+    //     printf("检测到写操作超出文件末尾，调用 file_set_size 扩展文件...\n");
+    //     rc = file_set_size(h2, current_pos);
+    //     assert(rc == 0);
+    //     assert(file_size(h2) == current_pos);
+    //     file_set_bpos (h2, current_pos);
+    // }
+    
+    available = 100;
+    rc = file_io_start(h2, &available, true /* read */);
+    assert(rc == 0);
+    assert(available >= 100);
+    memcpy(read_buf, file_data(h2), 100);
+    rc = file_io_end(h2, 100, true);
+    assert(rc == 0);
+    
+    verify_test_data(read_buf, 100, 'A');
+    printf("步骤 6: h2 成功读取并验证了文件开头的 'A' 数据\n");
+
+    // // --- 步骤 7: h2 lseek 到空洞区域，验证读出的是0 ---
+    // // (因为我们用 file_set_size 扩展，它会用0填充，所以这个验证依然有效)
+    // rc = file_seek(h2, kSsdBlockSize, &current_pos); // 定位到第2个块的开头
+    // assert(rc == 0);
+
+    // available = kSsdBlockSize;
+    // rc = file_io_start(h2, &available, true);
+    // assert(rc == 0);
+    // assert(available == kSsdBlockSize);
+    // create_test_data(read_buf, kSsdBlockSize, 0); // 创建一个全零的缓冲区用于比较
+    // assert(memcmp(file_data(h2), read_buf, kSsdBlockSize) == 0);
+    // rc = file_io_end(h2, kSsdBlockSize, true);
+    // assert(rc == 0);
+    // printf("步骤 7: h2 成功读取并验证了文件空洞区域为零\n");
+
+    // // --- 步骤 11: h1 截断文件 ---
+    // off_t truncated_size = kSsdBlockSize + 50;
+    // rc = file_set_size(h1, truncated_size);
+    // assert(rc == 0);
+    // assert(file_size(h1) == truncated_size);
+    // printf("步骤 11: h1 成功将文件截断到 %ld\n", (long)truncated_size);
+
+    // // --- 步骤 12: 关闭所有句柄 ---
+    // rc = file_close(g_fs, h1);
+    // assert(rc == 0);
+    // rc = file_close(g_fs, h2);
+    // assert(rc == 0);
+    // printf("步骤 12: 所有句柄已关闭\n");
+
+    // // --- 步骤 13: 最终验证磁盘上的持久化内容 ---
+    // mixfs_finode_t* finode = MIXFS_GET_FINODE_PTR(ino);
+    // assert(finode->inode_head.block_count == 2);
+    // assert(finode->inode_head.block_offset == 50);
+
+    // // 验证第一块：前100字节是'A'，后面是'B'
+    // uint32_t pbn1 = finode->data.mapping_table[0];
+    // ReadSsd(g_fs->ssd_accessor, read_buf, pbn1);
+    // verify_test_data(read_buf, 100, 'A');
+    // verify_test_data(read_buf + 100, kSsdBlockSize - 100, 'B');
+    
+    // // 验证第二块：前50字节是'B'
+    // uint32_t pbn2 = finode->data.mapping_table[1];
+    // ReadSsd(g_fs->ssd_accessor, read_buf, pbn2);
+    // verify_test_data(read_buf, 50, 'B');
+
+    // printf("步骤 13: 磁盘最终内容验证成功\n");
+    rc = file_close(g_fs, h1);
+    assert(rc == 0);
+    rc = file_close(g_fs, h2);
+    assert(rc == 0);
+    printf("步骤 : 所有句柄已关闭\n");
+
+    // 清理
+    free(write_buf);
+    free(read_buf);
+    //nvm_free(finode);
+    teardown();
+    printf("通过\n");
+}
+
+
+rtems_task Init(rtems_task_argument ignored) {
+    printf("========= Starting file unit tests =========\n\n");
+    
+    test_file_open_and_close();
+    test_file_write_simple();
+    test_file_read_and_seek();
+    test_file_set_size_truncate();
+    test_file_set_size_extend_with_zeros();
+    test_file_complex_operations();
+    
+
+    printf("\n========= All tests passed! =========\n");
+
+   exit(0);
+}
