@@ -1,29 +1,24 @@
-#include "nvm_accessor.h" // 首先包含自己的头文件
+#include "nvm_accessor.h"
 
 #include <sys/mman.h>
 #include <unistd.h>
-// 编译时可能需要 NULL 的定义
-#include <stddef.h> 
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #define NVM_ACCESSOR_MEMORY_SIZE (64 * 1024 * 1024)
 
-// --- 内部定义 ---
-
-// 结构体的完整定义只在这里
 struct NvmAccessor {
+    void* nvm_address;
     size_t size;
-    int version;
 };
 
-// 全局变量的定义也只在这里
-static NvmAccessor* g_instance = NULL;
-
-
-// --- 函数体 (定义) ---
+static NvmAccessor g_instance;
+static int g_is_initialized = 0;
 
 NvmAccessor* nvm_accessor_create(void) {
-    if (g_instance != NULL) {
-        return g_instance;
+    if (g_is_initialized) {
+        return &g_instance;
     }
 
     void* memory_block = mmap(
@@ -39,34 +34,37 @@ NvmAccessor* nvm_accessor_create(void) {
         return NULL;
     }
 
-    g_instance = (NvmAccessor*)memory_block;
-    g_instance->version = 1;
-    g_instance->size = NVM_ACCESSOR_MEMORY_SIZE;
+    g_instance.nvm_address = memory_block;
+    g_instance.size = NVM_ACCESSOR_MEMORY_SIZE;
+    g_is_initialized = 1;
 
-    return g_instance;
+    return &g_instance;
 }
 
 void nvm_accessor_destroy(void) {
-    if (g_instance == NULL) {
+    if (!g_is_initialized) {
         return;
     }
     
-    // 注意：munmap 的返回值应该被检查，但在精简版中省略
-    munmap(g_instance, NVM_ACCESSOR_MEMORY_SIZE);
+    munmap(g_instance.nvm_address, g_instance.size);
     
-    g_instance = NULL;
+    g_instance.nvm_address = NULL;
+    g_instance.size = 0;
+    g_is_initialized = 0;
 }
 
-int nvm_accessor_get_version(NvmAccessor* accessor) {
-    if (accessor == NULL || accessor != g_instance) {
-        return -1; 
+void* nvm_accessor_get_address(void) {
+    if (!g_is_initialized) {
+        fprintf(stderr, "Warning: NVM accessor is not initialized.\n");
+        exit(EXIT_FAILURE);
     }
-    return accessor->version;
+    return g_instance.nvm_address;
 }
 
-size_t nvm_accessor_get_size(NvmAccessor* accessor) {
-    if (accessor == NULL || accessor != g_instance) {
-        return 0;
+size_t nvm_accessor_get_size(void) {
+    if (!g_is_initialized) {
+        fprintf(stderr, "Warning: NVM accessor is not initialized.\n");
+        exit(EXIT_FAILURE);
     }
-    return accessor->size;
+    return g_instance.size;
 }

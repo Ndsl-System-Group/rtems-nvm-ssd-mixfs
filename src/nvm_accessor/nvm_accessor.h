@@ -5,14 +5,12 @@
 
 typedef struct NvmAccessor NvmAccessor;
 
-// --- 函数原型 (声明) ---
-
 NvmAccessor* nvm_accessor_create(void);
 
 void nvm_accessor_destroy(void);
 
-int nvm_accessor_get_version(NvmAccessor* accessor);
+void* nvm_accessor_get_address(void);
 
-size_t nvm_accessor_get_size(NvmAccessor* accessor);
+size_t nvm_accessor_get_size(void);
 
 #endif // NVM_ACCESSOR_H
