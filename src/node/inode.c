@@ -106,22 +106,6 @@ bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node, const char*
   return true;
 }
 
-// bool check_flag(mixfs_dinode_t* dinode, uint16_t flags){
-//   if(!dinode){
-//     printf("check_flag: dinode is NULL\n");
-//     errno = EINVAL;
-//     return false;
-//   }
-
-//   if(!S_ISDIR(mixfs_get_dinode_mode(dinode))){
-//     printf("check_flag: dinode is not a dir\n");
-//     errno = ENOTDIR;
-//     return false;
-//   }
-
-//   return (dinode->inode_head.mode & flags) != 0 ? true : false;
-// }
-
 
 /**
  * @brief 检查给 node 的模式 (mode) 中是否设置了特定的标志。
@@ -157,7 +141,7 @@ int del_entry(mixfs_dinode_t* dir_node,  uint32_t entry_off){
     return EINVAL;
   }
 
-  int res;
+  int res = 0;
 
   // 当前的 dinode 目录项很可能超过了 MAX_HASH_TABLE_SIZE，去扩展的 hash 表里面删除
   if(entry_off >= MAX_HASH_TABLE_SIZE){

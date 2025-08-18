@@ -75,6 +75,7 @@ int hashtable_chain_node_insert_entry(
     return ret;
 }
 
+// 创建一个扩展的hash表节点
 ht_chain_node_t* hashtable_chain_create_ht(){
     ht_chain_node_t* ht_node_ptr = ( ht_chain_node_t* )nvm_malloc(sizeof(ht_chain_node_t));
     if(ht_node_ptr == NULL){
@@ -143,7 +144,7 @@ int hashtable_chain_insert_entry(
         return EINVAL; // Invalid inode number to insert
     }
 
-    int ret;
+    int ret = 0;
     if(!(*head)){  //当前还没有添加额外的hash表节点，那么分配一个
        ht_chain_node_t* ht_ptr = hashtable_chain_create_ht();
        if(!ht_ptr){ //出错了
@@ -195,7 +196,7 @@ int hashtable_chain_del_key(ht_chain_node_t** head, const char *name){
 
     ht_chain_node_t* ptr = *head;    //当前遍历的节点
     ht_chain_node_t* pre = NULL;    //当前节点的前一个节点
-    int ret;
+    int ret = 0 ;
     while(ptr){
         ret = delete_key(&ptr->extra_hashtable, name);
         if(!ret){   // 成功删除一个目录项
@@ -233,7 +234,7 @@ int hashtable_chain_del_by_off(ht_chain_node_t** head, uint32_t entry_off){
       return ENOENT;
     }
 
-    int ret;
+    int ret = 0;
     ht_chain_node_t* ptr = *head;
     ht_chain_node_t* pre = NULL;
     while(ptr && entry_off >= MAX_HASH_TABLE_SIZE){
@@ -271,7 +272,7 @@ int hashtable_chain_update(
         return EINVAL;
     }
 
-    int ret;
+    int ret = 0;
     ht_chain_node_t* ptr = head;
     while (ptr)
     {
@@ -288,7 +289,7 @@ int hashtable_chain_update(
 }
 
 
-// 获得 entry_off 对应的扩展hash表
+// 获得 entry_off 对应的扩展hash表, 并返回在该hash表里面的偏移
 ht_chain_node_t* hashtable_chain_get_ht_node(ht_chain_node_t* head, uint32_t* entry_off){
     if (!head || !entry_off) {
         return NULL;  // 边界检查
