@@ -16,9 +16,9 @@ struct NvmAccessor {
 static NvmAccessor g_instance;
 static int g_is_initialized = 0;
 
-NvmAccessor* nvm_accessor_create(void) {
+int nvm_accessor_create(void) {
     if (g_is_initialized) {
-        return &g_instance;
+        return 0;
     }
 
     void* memory_block = mmap(
@@ -31,14 +31,15 @@ NvmAccessor* nvm_accessor_create(void) {
     );
 
     if (memory_block == MAP_FAILED) {
-        return NULL;
+        perror("mmap failed in nvm_accessor_init");
+        return -1;
     }
 
     g_instance.nvm_address = memory_block;
     g_instance.size = NVM_ACCESSOR_MEMORY_SIZE;
     g_is_initialized = 1;
 
-    return &g_instance;
+    return 0;
 }
 
 void nvm_accessor_destroy(void) {
@@ -56,7 +57,7 @@ void nvm_accessor_destroy(void) {
 void* nvm_accessor_get_address(void) {
     if (!g_is_initialized) {
         fprintf(stderr, "Warning: NVM accessor is not initialized.\n");
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     return g_instance.nvm_address;
 }
@@ -64,7 +65,7 @@ void* nvm_accessor_get_address(void) {
 size_t nvm_accessor_get_size(void) {
     if (!g_is_initialized) {
         fprintf(stderr, "Warning: NVM accessor is not initialized.\n");
-        exit(EXIT_FAILURE);
+        return 0;
     }
     return g_instance.size;
 }
