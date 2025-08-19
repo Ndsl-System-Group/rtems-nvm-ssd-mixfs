@@ -352,7 +352,7 @@ file_buffer_handle_request (MixFsInfo*   fs,
 
   handle->buffer = NULL;
   handle->bnum = 0;
-  handle->dirty = false;
+  //handle->dirty = false;
 
   /* 2. 在文件系统的活跃缓冲区中查找共享缓冲区 */
   if (fs->buffers_count > 0)
@@ -366,6 +366,8 @@ file_buffer_handle_request (MixFsInfo*   fs,
     file_buffer* new_buffer = (file_buffer*) malloc(sizeof(file_buffer));
     if (new_buffer == NULL) return ENOMEM;
     memset(new_buffer, 0, sizeof(file_buffer));
+
+    new_buffer->dirty = false;
 
     new_buffer->buffer = (unsigned char*) malloc(4096);//TODO
 
@@ -401,8 +403,15 @@ file_buffer_handle_request (MixFsInfo*   fs,
 static int
 file_buffer_handle_write (MixFsInfo* fs, file_buffer_handle* handle)
 {
-    if (!file_buffer_handle_has_block(handle) || !handle->dirty) {
-        // 如果没有关联块，或者没有被标记为脏，则无需写入。
+    // if (!file_buffer_handle_has_block(handle) || !handle->buffer->dirty) {
+    //     // 如果没有关联块，或者没有被标记为脏，则无需写入。
+    //     return 0;
+    // }
+    if (!file_buffer_handle_has_block(handle)) {
+        return 0;
+    }
+
+    if(!handle->buffer->dirty) {
         return 0;
     }
 
@@ -411,7 +420,7 @@ file_buffer_handle_write (MixFsInfo* fs, file_buffer_handle* handle)
     }
     
     // 写入成功后，可以清除脏标记
-    handle->dirty = false;
+    handle->buffer->dirty = false;
 
     return 0;
 }
@@ -427,7 +436,7 @@ file_buffer_handle_release (MixFsInfo*   fs,
 {
   if (file_buffer_handle_has_block (handle))
   {
-    if (handle->dirty) {
+    if (handle->buffer->dirty) {
       // 写回
       file_buffer_handle_write(fs, handle);
     }
@@ -447,7 +456,7 @@ file_buffer_handle_release (MixFsInfo*   fs,
     
     handle->buffer = NULL;
     handle->bnum = 0;
-    handle->dirty = false;
+    //handle->dirty = false;
   }
 
   return 0;
