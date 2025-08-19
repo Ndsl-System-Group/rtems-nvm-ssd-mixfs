@@ -1,4 +1,7 @@
 #include "NvmAllocator.h"
+#include "NvmSpaceManager.h"
+#include "SlabHashTable.h"
+#include "NvmSlab.h"
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>

@@ -1,0 +1,104 @@
+UpdateCTestConfiguration  from :/mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/DartConfiguration.tcl
+Test project /mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: test_nvm_allocator
+
+1: Test command: /mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/bin/test_nvm_allocator
+1: Test timeout computed to be: 10000000
+1: ERROR: [nvm_allocator_create_impl] nvm_base_addr cannot be NULL.
+1: ERROR: [nvm_allocator_create] Failed to create NVM allocator instance.
+1: ERROR: [space_manager_create] total_nvm_size (2097151) is smaller than a single slab size (2097152).
+1: ERROR: [nvm_allocator_create_impl] Failed to create space_manager or slab_lookup_table.
+1: ERROR: [nvm_allocator_create] Failed to create NVM allocator instance.
+1: ERROR: [nvm_malloc_impl] Requested size 4097 is too large for slab allocation.
+1: ERROR: [space_manager_alloc_slab] Out of memory. No free segment large enough to fit a slab.
+1: ERROR: [nvm_malloc_impl] NVM space exhausted. Cannot allocate a new slab.
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:201:test_allocator_lifecycle:PASS
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:202:test_basic_malloc_and_free:PASS
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:203:test_slab_creation_and_reuse:PASS
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:204:test_empty_slab_recycling:PASS
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:205:test_parameter_and_error_handling:PASS
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:206:test_nvm_space_exhaustion:PASS
+1: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator.c:207:test_mixed_load_and_fragmentation:PASS
+1: 
+1: -----------------------
+1: 7 Tests 0 Failures 0 Ignored 
+1: OK
+1/5 Test #1: test_nvm_allocator ...............   Passed    1.04 sec
+test 2
+    Start 2: test_nvm_allocator_recovery
+
+2: Test command: /mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/bin/test_nvm_allocator_recovery
+2: Test timeout computed to be: 10000000
+2: ERROR: [nvm_allocator_restore_allocation_impl] Restore size 4097 is too large for slab allocation.
+2: ERROR: [nvm_allocator_restore_allocation_impl] Size class mismatch for existing slab at offset 0. Expected SC_ID for size 32, but found existing SC_ID 1.
+2: ERROR: [nvm_allocator_restore_allocation_impl] Size class mismatch for existing slab at offset 0. Expected SC_ID for size 64, but found existing SC_ID 1.
+2: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator_recovery.c:221:test_restore_first_object_in_new_slab:PASS
+2: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator_recovery.c:222:test_restore_second_object_in_existing_slab:PASS
+2: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator_recovery.c:223:test_restore_object_at_head_of_space:PASS
+2: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator_recovery.c:224:test_restore_object_at_tail_of_space:PASS
+2: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator_recovery.c:225:test_restore_error_handling:PASS
+2: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_allocator_recovery.c:226:test_restore_multiple_slabs_and_stress:PASS
+2: 
+2: -----------------------
+2: 6 Tests 0 Failures 0 Ignored 
+2: OK
+2/5 Test #2: test_nvm_allocator_recovery ......   Passed    0.01 sec
+test 3
+    Start 3: test_nvm_slab
+
+3: Test command: /mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/bin/test_nvm_slab
+3: Test timeout computed to be: 10000000
+3: Error: Invalid SizeClassID provided to nvm_slab_create.
+3: Warning: nvm_slab_free called on an already empty slab.
+3: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab.c:340:test_nvm_slab_creation_and_destruction:PASS
+3: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab.c:341:test_slab_alloc_free_cache_behavior:PASS
+3: Testing Size Class: 0\nTesting Size Class: 4\nTesting Size Class: 9\n/mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab.c:342:test_slab_behavior_with_various_sizes:PASS
+3: 
+3: -----------------------
+3: 3 Tests 0 Failures 0 Ignored 
+3: OK
+3/5 Test #3: test_nvm_slab ....................   Passed    1.67 sec
+test 4
+    Start 4: test_nvm_slab_hashtable
+
+4: Test command: /mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/bin/test_nvm_slab_hashtable
+4: Test timeout computed to be: 10000000
+4: ERROR [HashTable]: Cannot create hash table with zero capacity.
+4: ERROR [HashTable]: Insert failed. Key 0 already exists in the hash table.
+4: WARN [HashTable]: Attempted to remove non-existent key 207618048.
+4: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab_hashtable.c:190:test_hashtable_creation_and_destruction:PASS
+4: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab_hashtable.c:191:test_hashtable_insert_and_lookup:PASS
+4: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab_hashtable.c:192:test_hashtable_collisions:PASS
+4: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_slab_hashtable.c:193:test_hashtable_remove:PASS
+4: 
+4: -----------------------
+4: 4 Tests 0 Failures 0 Ignored 
+4: OK
+4/5 Test #4: test_nvm_slab_hashtable ..........   Passed    0.00 sec
+test 5
+    Start 5: test_nvm_space_manager
+
+5: Test command: /mnt/d/NDSL-Projects/NVM+SSD/NVM堆管理器/code/nvm_malloc/build/bin/test_nvm_space_manager
+5: Test timeout computed to be: 10000000
+5: ERROR: [space_manager_create] total_nvm_size (2097151) is smaller than a single slab size (2097152).
+5: ERROR: [space_manager_alloc_slab] Out of memory. No free segment large enough to fit a slab.
+5: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_space_manager.c:208:test_space_manager_creation_and_destruction:PASS
+5: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_space_manager.c:209:test_alloc_and_free_with_merging:PASS
+5: /mnt/d/NDSL-Projects/NVM+SSD/NVM\xE5\xA0\x86\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8/code/nvm_malloc/tests/test_nvm_space_manager.c:210:test_full_allocation_and_deallocation_cycle:PASS
+5: 
+5: -----------------------
+5: 3 Tests 0 Failures 0 Ignored 
+5: OK
+5/5 Test #5: test_nvm_space_manager ...........   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =   2.75 sec
