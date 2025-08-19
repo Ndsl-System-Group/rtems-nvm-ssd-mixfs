@@ -419,7 +419,7 @@ file_buffer_handle_write (MixFsInfo* fs, file_buffer_handle* handle)
 
 /**
  * 释放一个缓冲区句柄。
- * 新逻辑：只处理引用计数和内存释放，不再负责写回。
+ * 处理引用计数和内存释放,写回。
  */
 int
 file_buffer_handle_release (MixFsInfo*   fs,
@@ -427,11 +427,8 @@ file_buffer_handle_release (MixFsInfo*   fs,
 {
   if (file_buffer_handle_has_block (handle))
   {
-    // 如果句柄是脏的但被释放了，这意味着修改可能丢失。
-    // 在健壮的系统中，这里应该打印一个警告或者根据策略决定是否强制写入。
     if (handle->dirty) {
-      // 策略选择：可以像下面这样强制写入，或者信任上层已经调用了 write。
-      // 为保证数据不错，这里可以选择写入。
+      // 写回
       file_buffer_handle_write(fs, handle);
     }
     
