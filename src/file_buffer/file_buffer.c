@@ -6,7 +6,7 @@
 
 #include "file_buffer.h"
 #include "ssd_accessor/ssd_accessor.h"
-#include "lba_pbn_mapper/lba_pbn_mapper.h"
+#include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 
 //针对块设备
 // int
@@ -378,7 +378,8 @@ file_buffer_handle_request (MixFsInfo*   fs,
     }
 
     if (read) {
-        //if (LbaPbnMap_Read(fs, block, new_buffer->buffer) < 0) {
+      //TODO
+        //if (LbnPbnMap_Read(fs, block, new_buffer->buffer) < 0) {
         if (ReadSsd(fs->ssd_accessor, new_buffer->buffer, block) < 0) {
             free(new_buffer->buffer);
             free(new_buffer);
@@ -417,8 +418,8 @@ file_buffer_handle_write (MixFsInfo* fs, file_buffer_handle* handle)
         return 0;
     }
 
-    // // 调用新的 LBA 写入函数
-    // if (LbaPbnMap_Write(fs, lba, buffer->buffer) < 0) {
+    // // 调用新的 LBA 写入函数//TODO
+    // if (LbnPbnMap_Write(fs, handle->bnum, buffer->buffer) < 0) {
     //     return EIO;
     // }
 
