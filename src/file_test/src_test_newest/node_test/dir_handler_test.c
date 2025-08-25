@@ -405,41 +405,6 @@ bool test_case_dir_fstat_basic(void) {
     return true;
 }
 
-//暂时没有错误处理
-// // --- TEST CASE: MixFS_dir_fstat 失败场景 ---
-// bool test_case_dir_fstat_failure(void) {
-//     printf("  Testing MixFS_dir_fstat (failure scenarios)...\n");
-
-//     struct stat stat_buf;
-
-//     rtems_libio_t mock_iop;
-//     memset(&mock_iop, 0, sizeof(mock_iop));
-//     // 1. 无效的 inode 地址 (模拟未分配或越界)
-//     mock_iop.pathinfo.node_access = (void*)0x0; // 模拟一个无效地址;
-//     mock_iop.pathinfo.mt_entry=malloc(sizeof(rtems_filesystem_mount_table_entry_t));
-//     mock_iop.pathinfo.mt_entry->fs_info = &g_mixfs_instance;
-
-//     int ret = rtems_MixFS_dir_fstat(&mock_iop.pathinfo, &stat_buf);
-//     ASSERT_EQUAL(ret, -1);
-//     ASSERT_EQUAL(errno, ENOENT); // Should be ENOENT
-
-//     // 2. 尝试 fstat 一个文件而不是目录
-//     mixfs_ino file_ino_addr = mixfs_allocate_inode_for_test(&g_mixfs_instance);
-//     ASSERT_TRUE(file_ino_addr != 0);
-//     mixfs_finode_t* file_finode = (mixfs_finode_t*)file_ino_addr; // 这是文件 inode
-//     file_finode->inode_head.mode = MIXFS_S_IFREG | 0644; // 设置为文件类型
-//     mixfs_init_dir_inode_for_test(&g_mixfs_instance, file_ino_addr, MIXFS_S_IFREG | 0644, 0); // 伪初始化
-
-//     mock_iop.pathinfo.node_access = (void*)file_ino_addr;
-//     ret = rtems_MixFS_dir_fstat(&mock_iop.pathinfo, &stat_buf);
-//     ASSERT_EQUAL(ret, -1);
-//     ASSERT_EQUAL(errno, ENOTDIR); // Should be ENOTDIR
-
-//     printf("  MixFS_dir_fstat failure test passed.\n");
-//     return true;
-// }
-
-
 // --- Main Test Suite Runner ---
 void mixfs_dir_ops_test(void) {
     TEST_SUITE_START("MixFS Directory Operations");
