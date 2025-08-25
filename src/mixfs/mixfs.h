@@ -11,6 +11,7 @@
 #include "nvm_malloc/NvmAllocator.h"
 #include "ssd_accessor/ssd_accessor.h"
 #include "ssd_free_block_manager/ssd_free_block_manager.h"
+#include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 
 typedef struct MixFsInfo {
   SuperBlock* super_block;
@@ -32,6 +33,8 @@ typedef struct MixFsInfo {
   uint32_t buffers_count;
 
   rtems_chain_control file_shares;
+
+  lbnPbnMap* lbn_pbn_map;
 } MixFsInfo;
 
 // ****************************** Public API ******************************

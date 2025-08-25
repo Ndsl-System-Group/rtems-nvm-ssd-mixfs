@@ -269,12 +269,22 @@ mixfs_file_ftruncate (rtems_libio_t* iop,
   return rc;
 }
 
-int 
-mixfs_file_fdatasync (rtems_libio_t* iop){
+/**
+ * @brief 将文件系统中所有被修改过的(脏)数据缓冲区同步到存储设备。
+ *
+ * 此函数遍历文件系统实例中 `buffers` 链表上的所有 file_buffer，
+ * 检查其 `dirty` 标志。如果为 true，则将其内容写回到内存模拟的SSD中，
+ * 并在写入成功后清除 `dirty` 标志。
+ *
+ * @param iop I/O 请求指针，用于获取文件系统上下文信息。
+ * @return 成功返回 0，如果任何写操作失败则返回 -1。
+ */
+int
+mixfs_file_fdatasync(rtems_libio_t* iop)
+{
   MixFsInfo*   fs = MIXFS_GET_FSINFO_STRUCTURE(&iop->pathinfo);
   int          rc = 0;
 
-  // 加锁以保护对缓冲区链表的并发访问
   rtems_recursive_mutex_lock(&fs->lock);
 
   rtems_chain_node* node = rtems_chain_first(&fs->buffers);
@@ -283,30 +293,34 @@ mixfs_file_fdatasync (rtems_libio_t* iop){
   {
     file_buffer* buffer_to_sync = (file_buffer*) node;
 
-    // 从 buffer 的 user 字段获取其对应的物理块号
-    // 这是在 file_buffer_handle_request 中设置的
-    buffer_block_no block_no = (buffer_block_no)(intptr_t)buffer_to_sync->user;
-
-    // 进行健全性检查，确保物理块号有效
-    if (block_no > 0 ) 
+    // 核心逻辑：只处理脏缓冲区
+    if (buffer_to_sync->dirty)
     {
-      if (WriteSsd(fs->ssd_accessor, buffer_to_sync->buffer, block_no) < 0) 
+      buffer_block_no pbn = (buffer_block_no)(intptr_t)buffer_to_sync->user;
+
+      if (pbn > 0) 
       {
-        printf("fdatasync: 写入物理块 %u 失败\n", (unsigned int)block_no);
-        // 记录第一个发生的错误，但继续尝试同步其他缓冲区
-        if (rc == 0) {
-            rc = -1; 
-            errno = EIO;
+        if (WriteSsd(fs->ssd_accessor, buffer_to_sync->buffer, pbn) == 0) 
+        {
+          // 写入成功后，清除脏标志
+          buffer_to_sync->dirty = false;
+        } 
+        else 
+        {
+          printf("fdatasync: 写入物理块 %u 失败\n", (unsigned int)pbn);
+          if (rc == 0) {
+              rc = -1; 
+              errno = EIO;
+          }
         }
       }
     }
-
+    
     node = rtems_chain_next(node);
   }
 
   rtems_recursive_mutex_unlock(&fs->lock);
 
-  // fdatasync 不需要同步元数据，所以操作到此结束
   return rc;
 }
 
@@ -323,7 +337,7 @@ mixfs_file_fstat (const rtems_filesystem_location_info_t* pathloc,
   int                    rc;
 
 
-  MixfsLock(fs);
+  rtems_recursive_mutex_lock(&fs->lock);
 
   finode = MIXFS_GET_FINODE_PTR(ino);
 
@@ -360,7 +374,7 @@ mixfs_file_fstat (const rtems_filesystem_location_info_t* pathloc,
 
   buf->st_blksize = 4096;//TODO
 
-  MixfsUnlock(fs);
+  rtems_recursive_mutex_unlock(&fs->lock);
 
   return 0;
 }

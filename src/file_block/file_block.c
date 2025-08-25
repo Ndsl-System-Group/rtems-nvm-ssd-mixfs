@@ -6,6 +6,7 @@
 #include "node/inode.h"
 #include"nvm_malloc/NvmAllocator.h"
 #include"ssd_free_block_manager/ssd_free_block_manager.h"
+#include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 
 /**
  * 给出 绝对位置 计算 块号和块内偏移
@@ -205,6 +206,13 @@ int mixfs_file_block_map_grow (MixFsInfo*   fs,
             return allocated_ssd_block;
         }
 
+        // // 1. 调用新的 LBA 分配函数, 注意修改allocated_ssd_block！！
+        // int rc = LbnPbnMap_AllocateNewlbn(fs, &new_lbn);
+        // if (rc != 0) {
+        //     // 如果中途分配失败，文件将处于部分增长状态
+        //     return rc;
+        // }
+
         // 如果是本次调用的第一个块，则记录其块号
         if (i == 0 && new_block) {
             *new_block = (mixfs_file_block_no)allocated_ssd_block;
@@ -298,20 +306,19 @@ int mixfs_file_block_map_shrink (MixFsInfo*   fs,
 
     // 2. 从文件末尾释放SSD块
     for (size_t i = 0; i < blocks_to_free; ++i) {
-        //uint32_t lbn_to_free = map->size.count - 1 - i;
-        uint32_t lbn_to_free = inode_head->block_count - 1;
-        uint32_t pbn_to_free = 0;
+        uint32_t lba_to_free = inode_head->block_count - 1;
+        uint32_t lbn_to_free = 0;
 
         // 查找逻辑块号 (LBN) 对应的物理块号 (PBN)
-        if (lbn_to_free < FIRST_FINODE_TABLE_SIZE) {
+        if (lba_to_free < FIRST_FINODE_TABLE_SIZE) {
             // 块在主inode结构中
-            pbn_to_free = finode_head->data.mapping_table[lbn_to_free];
-            finode_head->data.mapping_table[lbn_to_free] = 0; // 清除条目
+            lbn_to_free = finode_head->data.mapping_table[lba_to_free];
+            finode_head->data.mapping_table[lba_to_free] = 0; // 清除条目
         } else {
             // 块在扩展节点 (mixfs_finode_b) 中
-            uint32_t b_node_lbn = lbn_to_free - FIRST_FINODE_TABLE_SIZE;
-            uint32_t b_node_chain_index = b_node_lbn / FINODE_TABLE_SIZE;
-            uint32_t table_index = b_node_lbn % FINODE_TABLE_SIZE;
+            uint32_t b_node_lba = lba_to_free - FIRST_FINODE_TABLE_SIZE;
+            uint32_t b_node_chain_index = b_node_lba / FINODE_TABLE_SIZE;
+            uint32_t table_index = b_node_lba % FINODE_TABLE_SIZE;
 
             mixfs_finode_b* current_b_node = finode_head->next;
             for (uint32_t j = 0; j < b_node_chain_index; ++j) {
@@ -328,7 +335,7 @@ int mixfs_file_block_map_shrink (MixFsInfo*   fs,
             }
 
             if (current_b_node != NULL) {
-                pbn_to_free = current_b_node->mapping_table[table_index];
+                lbn_to_free = current_b_node->mapping_table[table_index];
                 current_b_node->mapping_table[table_index] = 0; // 清除条目
             } else {
                 // 与上述类似的不一致性
@@ -340,8 +347,9 @@ int mixfs_file_block_map_shrink (MixFsInfo*   fs,
         }
         
         // 如果物理块号有效，则释放实际的SSD块
-        if (pbn_to_free > 0) {
-            FreeSsdBlock(fs->ssd_free_block_manager, pbn_to_free, 1);
+        if (lbn_to_free > 0) {
+            FreeSsdBlock(fs->ssd_free_block_manager, lbn_to_free, 1);
+            //LbnPbnMap_DeallocateLbn(fs, lbn_to_free);
         }
 
         inode_head->block_count--;
@@ -354,8 +362,8 @@ int mixfs_file_block_map_shrink (MixFsInfo*   fs,
     // 3. 释放不再需要的 mixfs_finode_b 节点
     uint32_t needed_b_nodes = 0;
     if (new_block_count > FIRST_FINODE_TABLE_SIZE) {
-        uint32_t rem_lbn_count = new_block_count - FIRST_FINODE_TABLE_SIZE;
-        needed_b_nodes = (rem_lbn_count - 1) / FINODE_TABLE_SIZE + 1;
+        uint32_t rem_lba_count = new_block_count - FIRST_FINODE_TABLE_SIZE;
+        needed_b_nodes = (rem_lba_count - 1) / FINODE_TABLE_SIZE + 1;
     }
     
     // 找到要保留的最后一个节点

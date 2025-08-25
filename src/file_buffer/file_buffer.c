@@ -6,6 +6,7 @@
 
 #include "file_buffer.h"
 #include "ssd_accessor/ssd_accessor.h"
+#include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 
 //针对块设备
 // int
@@ -352,7 +353,7 @@ file_buffer_handle_request (MixFsInfo*   fs,
 
   handle->buffer = NULL;
   handle->bnum = 0;
-  handle->dirty = false;
+  //handle->dirty = false;
 
   /* 2. 在文件系统的活跃缓冲区中查找共享缓冲区 */
   if (fs->buffers_count > 0)
@@ -367,6 +368,8 @@ file_buffer_handle_request (MixFsInfo*   fs,
     if (new_buffer == NULL) return ENOMEM;
     memset(new_buffer, 0, sizeof(file_buffer));
 
+    new_buffer->dirty = false;
+
     new_buffer->buffer = (unsigned char*) malloc(4096);//TODO
 
     if (new_buffer->buffer == NULL) {
@@ -375,6 +378,8 @@ file_buffer_handle_request (MixFsInfo*   fs,
     }
 
     if (read) {
+      //TODO
+        //if (LbnPbnMap_Read(fs, block, new_buffer->buffer) < 0) {
         if (ReadSsd(fs->ssd_accessor, new_buffer->buffer, block) < 0) {
             free(new_buffer->buffer);
             free(new_buffer);
@@ -401,17 +406,29 @@ file_buffer_handle_request (MixFsInfo*   fs,
 static int
 file_buffer_handle_write (MixFsInfo* fs, file_buffer_handle* handle)
 {
-    if (!file_buffer_handle_has_block(handle) || !handle->dirty) {
-        // 如果没有关联块，或者没有被标记为脏，则无需写入。
+    // if (!file_buffer_handle_has_block(handle) || !handle->buffer->dirty) {
+    //     // 如果没有关联块，或者没有被标记为脏，则无需写入。
+    //     return 0;
+    // }
+    if (!file_buffer_handle_has_block(handle)) {
         return 0;
     }
+
+    if(!handle->buffer->dirty) {
+        return 0;
+    }
+
+    // // 调用新的 LBA 写入函数//TODO
+    // if (LbnPbnMap_Write(fs, handle->bnum, buffer->buffer) < 0) {
+    //     return EIO;
+    // }
 
     if (WriteSsd(fs->ssd_accessor, handle->buffer->buffer, handle->bnum) < 0) {
         return EIO;
     }
     
     // 写入成功后，可以清除脏标记
-    handle->dirty = false;
+    handle->buffer->dirty = false;
 
     return 0;
 }
@@ -419,7 +436,7 @@ file_buffer_handle_write (MixFsInfo* fs, file_buffer_handle* handle)
 
 /**
  * 释放一个缓冲区句柄。
- * 新逻辑：只处理引用计数和内存释放，不再负责写回。
+ * 处理引用计数和内存释放,写回。
  */
 int
 file_buffer_handle_release (MixFsInfo*   fs,
@@ -427,11 +444,8 @@ file_buffer_handle_release (MixFsInfo*   fs,
 {
   if (file_buffer_handle_has_block (handle))
   {
-    // 如果句柄是脏的但被释放了，这意味着修改可能丢失。
-    // 在健壮的系统中，这里应该打印一个警告或者根据策略决定是否强制写入。
-    if (handle->dirty) {
-      // 策略选择：可以像下面这样强制写入，或者信任上层已经调用了 write。
-      // 为保证数据不错，这里可以选择写入。
+    if (handle->buffer->dirty) {
+      // 写回
       file_buffer_handle_write(fs, handle);
     }
     
@@ -450,7 +464,7 @@ file_buffer_handle_release (MixFsInfo*   fs,
     
     handle->buffer = NULL;
     handle->bnum = 0;
-    handle->dirty = false;
+    //handle->dirty = false;
   }
 
   return 0;

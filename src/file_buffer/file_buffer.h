@@ -17,6 +17,11 @@ typedef uint32_t buffer_block_no;
 
 typedef struct file_buffer
 {
+  /**
+   * buffer被修改过？
+   */
+  bool dirty;
+
   rtems_chain_node link;       /**< Link the BD onto a number of lists. */
 
   uint32_t block;      /**< block number on the device */
@@ -46,7 +51,7 @@ typedef struct file_buffer_handle
   /**
    * buffer被修改过？
    */
-  bool dirty;
+  //bool dirty;
 
   buffer_block_no bnum;
 
@@ -65,7 +70,7 @@ typedef struct file_buffer_handle
 
 
 //给定句柄，返回缓冲区的脏状态
-#define file_buffer_dirty(_h) ((_h)->dirty)
+#define file_buffer_dirty(_h) ((_h)->buffer->dirty)
 
 
 //给定句柄，返回句柄是否关联了块？
@@ -74,7 +79,8 @@ typedef struct file_buffer_handle
 
 
 //给定句柄，将其对应缓冲区标记为脏
-#define file_buffer_mark_dirty(_h) ((_h)->dirty = true)
+#define file_buffer_mark_dirty(_h) \
+  do { if ((_h)->buffer) (_h)->buffer->dirty = true; } while (0)
 
 
 //给定句柄，返回引用计数
@@ -131,7 +137,7 @@ static inline int
 file_buffer_handle_open (MixFsInfo*   fs,
                          file_buffer_handle* handle)
 {
-  handle->dirty = false;
+  //handle->dirty = false;
   handle->bnum  = 0;
   handle->buffer = NULL;
   return 0;
@@ -149,7 +155,7 @@ file_buffer_handle_close (MixFsInfo*   fs,
                           file_buffer_handle* handle)
 {
   file_buffer_handle_release (fs, handle);
-  handle->dirty = false;
+  //handle->dirty = false;
   handle->bnum  = 0;
   handle->buffer = NULL;
   return 0;

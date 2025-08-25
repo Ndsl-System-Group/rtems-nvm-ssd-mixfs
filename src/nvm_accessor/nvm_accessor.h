@@ -5,7 +5,7 @@
 
 typedef struct NvmAccessor NvmAccessor;
 
-NvmAccessor* nvm_accessor_create(void);
+int nvm_accessor_create(void);
 
 void nvm_accessor_destroy(void);
 

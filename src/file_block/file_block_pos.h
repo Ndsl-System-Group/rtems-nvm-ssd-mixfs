@@ -92,7 +92,7 @@ typedef struct mixfs_file_block_size
   mixfs_file_block_no count;
 
   /**
-   * 最后一个块的块内的偏移量。偏移量为 0 表示整个块，即下一个未分配块的第一个字节
+   * 最后一个块的块内的偏移量。偏移量为 0 表示整个块
    */
   mixfs_file_block_off offset;
 
