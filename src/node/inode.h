@@ -106,6 +106,9 @@ typedef struct mixfs_dir_inode_t
 } mixfs_dinode_t;
 
 
+extern const rtems_filesystem_file_handlers_r MixFS_dir_handlers;
+
+
 #define MIXFS_GET_DINODE_PTR(_dino) ((mixfs_dinode_t* )_dino)
 #define MIXFS_GET_FINODE_PTR(_fino) ((mixfs_finode_t* )_fino) 
 #define MIXFS_GET_INODE_HEAD_PTR(_ino_val) ((mixfs_inode_head_t*)_ino_val)
