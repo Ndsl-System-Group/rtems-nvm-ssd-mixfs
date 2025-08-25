@@ -245,7 +245,7 @@ static inline void mixfs_node_set_atime_ctime_mtime(mixfs_inode_head_t* node_hea
 
 // 函数声明
 ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer, size_t count);
-void mixfs_dir_fstat(MixFsInfo *fs,  mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino);
+void mixfs_dir_fstat(dev_t dev,  mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino);
 int dinode_get_dirent_count(mixfs_dinode_t* dinode);
 int dinode_get_sum_entries(mixfs_dinode_t* dinode);
 

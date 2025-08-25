@@ -110,13 +110,13 @@ ssize_t mixfs_dir_read(mixfs_dinode_t* dinode, rtems_libio_t *iop, void *buffer,
 }
 
 
-void mixfs_dir_fstat(MixFsInfo *fs, mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino){
+void mixfs_dir_fstat(dev_t dev, mixfs_dinode_t* dinode, struct stat* buf, mixfs_ino ino){
   if(buf == NULL){
     errno = EFAULT; // Bad address
   }
 
   memset(buf,0,sizeof(struct stat));
-  buf->st_dev = (dev_t)(uintptr_t)fs;       //TODO:将文件系统实例作为设备ID，需和nvm层确定，后面需要修改！！！
+  buf->st_dev = dev;       //TODO:将文件系统实例作为设备ID，需和nvm层确定，后面需要修改！！！
   buf->st_ino = ino;
   buf->st_mode = mixfs_to_posix_mode(dinode->inode_head.mode);
   buf->st_nlink = dinode->inode_head.links;
