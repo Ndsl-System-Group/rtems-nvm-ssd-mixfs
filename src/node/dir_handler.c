@@ -59,7 +59,7 @@ rtems_MixFS_dir_open(rtems_libio_t *iop, const char *path, int oflag, mode_t mod
  * 
  * @param iop    指向目录文件描述符的指针
  */
-static int 
+int 
 rtems_MixFS_dir_close(rtems_libio_t *iop)
 {
   MixFsInfo *fs = MIXFS_GET_FSINFO_STRUCTURE(&iop->pathinfo);
