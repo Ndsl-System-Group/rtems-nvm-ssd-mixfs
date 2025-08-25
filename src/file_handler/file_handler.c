@@ -380,21 +380,21 @@ mixfs_file_fstat (const rtems_filesystem_location_info_t* pathloc,
 }
 
 
-// const rtems_filesystem_file_handlers_r mixfs_file_handlers = {
-//   .open_h      = mixfs_file_open,
-//   .close_h     = mixfs_file_close,
-//   .read_h      = mixfs_file_read,
-//   .write_h     = mixfs_file_write,
-//   .ioctl_h     = rtems_filesystem_default_ioctl,
-//   .lseek_h     = mixfs_file_lseek,
-//   .fstat_h     = rtems_rfs_rtems_fstat,//TODO 需要合并
-//   .ftruncate_h = mixfs_file_ftruncate,
-//   .fsync_h     = mixfs_fdatasync,//TODO
-//   .fdatasync_h = mixfs_fdatasync,
-//   .fcntl_h     = rtems_filesystem_default_fcntl,
-//   .kqfilter_h  = rtems_filesystem_default_kqfilter,
-//   .mmap_h      = rtems_filesystem_default_mmap,
-//   .poll_h      = rtems_filesystem_default_poll,
-//   .readv_h     = rtems_filesystem_default_readv,
-//   .writev_h    = rtems_filesystem_default_writev
-// };
+const rtems_filesystem_file_handlers_r mixfs_file_handlers = {
+  .open_h      = mixfs_file_open,
+  .close_h     = mixfs_file_close,
+  .read_h      = mixfs_file_read,
+  .write_h     = mixfs_file_write,
+  .ioctl_h     = rtems_filesystem_default_ioctl,
+  .lseek_h     = mixfs_file_lseek,
+  .fstat_h     = mixfs_file_fstat,//TODO 需要合并
+  .ftruncate_h = mixfs_file_ftruncate,
+  .fsync_h     = mixfs_file_fdatasync,//TODO
+  .fdatasync_h = mixfs_file_fdatasync,
+  .fcntl_h     = rtems_filesystem_default_fcntl,
+  .kqfilter_h  = rtems_filesystem_default_kqfilter,
+  .mmap_h      = rtems_filesystem_default_mmap,
+  .poll_h      = rtems_filesystem_default_poll,
+  .readv_h     = rtems_filesystem_default_readv,
+  .writev_h    = rtems_filesystem_default_writev
+};
