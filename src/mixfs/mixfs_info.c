@@ -1,4 +1,4 @@
-#include "mixfs.h"
+#include "mixfs_info.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -62,7 +62,7 @@
 // ****************************** Public API ******************************
 
 // TODO(): 错误处理
-MixFsInfo* InitMixFsInfo(void) {
+MixFsInfo* InitMixFsInfo(void* nvm_base_ptr, void* ssd_base_ptr) {  // TODO(): 暂时传入指针
   MixFsInfo* mix_fs_info = calloc(1, kNvmBlockSize);
   if (mix_fs_info == NULL) {
     printf("Failed to allocate memory for MixFsInfo.\n");
@@ -70,8 +70,7 @@ MixFsInfo* InitMixFsInfo(void) {
   }
 
   SuperBlock* super_block_ptr =
-      (SuperBlock*)kNvmBasePtr;             // NOLINT(performance-no-int-to-ptr)
-  void* ssd_base_ptr = (void*)kSsdBasePtr;  // NOLINT(performance-no-int-to-ptr)
+      (SuperBlock*)nvm_base_ptr;  // NOLINT(performance-no-int-to-ptr)
 
   mix_fs_info->super_block = super_block_ptr;
   mix_fs_info->device_id = 0;

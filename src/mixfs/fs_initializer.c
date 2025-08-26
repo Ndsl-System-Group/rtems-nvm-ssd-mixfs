@@ -2,12 +2,26 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "mixfs.h"
+#include "const_def.h"
+#include "mixfs_info.h"
+#include "mkfs_tools/mkfs_main.h"
 #include "mount_me.h"
 
 // 整个Demo的入口函数
 void FsInitTest(void) {
   int ret = 0;
+
+  void* nvm_base_ptr = malloc(kNvmLength);
+  if (nvm_base_ptr == NULL) {
+    printf("Failed to alloc nvm & ssd. \n");
+    return;
+  }
+
+  ret = MixFsFormat(nvm_base_ptr, kNvmLength);
+  if (ret != 0) {
+    printf("Failed to MixFsFormat. \n");
+    return;
+  }
 
   ret = rtems_filesystem_register("mixfs", MinifsMountMe);
   if (ret != 0) {
@@ -42,9 +56,9 @@ void FsInitTest(void) {
   // 3. "建筑落成并网": 挂载minifs实例到/mnt/mfs
   ret = mount(NULL,        // source: 对于内存文件系统，源是NULL
               "/mnt/mfs",  // target: 挂载点
-              "mixfs",    // filesystemtype: 我们注册的类型
+              "mixfs",     // filesystemtype: 我们注册的类型
               RTEMS_FILESYSTEM_READ_WRITE,  // options
-              NULL                          // data: 传给mount_h的额外数据
+              nvm_base_ptr                  // data: 传给mount_h的额外数据
   );
   if (ret != 0) {
     printf("Failed to mount minifs at /mnt/mfs: %s\n", strerror(errno));

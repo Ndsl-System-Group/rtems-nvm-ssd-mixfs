@@ -4,7 +4,7 @@
 
 #include "const_def.h"
 #include "fs_operations.h"
-#include "mixfs.h"
+#include "mixfs_info.h"
 #include "node/inode.h"
 
 // ****************************** Public API ******************************
@@ -15,19 +15,21 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
 
   int ret = 0;
 
+  void* nvm_base_ptr = data;
+
   // TODO(): 传入 node 区域的线性地址
   ret = nvm_accessor_create();
   if (ret != 0) {
     printf("fail to init NvmAccessor\n");
   }
 
-  ret =
-      nvm_allocator_create(nvm_accessor_get_address(), nvm_accessor_get_size());
+  ret = nvm_allocator_create((void*)nvm_base_ptr,  // TODO(): 指针强转
+                             kNvmLength);
   if (ret != 0) {
     printf("fail to init NvmAllocator\n");
   }
 
-  MixFsInfo* mix_fs_info = InitMixFsInfo();
+  MixFsInfo* mix_fs_info = InitMixFsInfo(nvm_base_ptr, NULL);
 
   mixfs_ino root_dir_ino;
   ret = mixfs_create_node(

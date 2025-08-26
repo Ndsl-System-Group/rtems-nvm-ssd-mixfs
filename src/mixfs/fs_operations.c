@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <sys/stat.h>
 
-#include "mixfs.h"
+#include "mixfs_info.h"
 #include "node/inode.h"
 #include "node/link.h"
 #include "ssd_free_block_manager/ssd_free_block_manager.h"

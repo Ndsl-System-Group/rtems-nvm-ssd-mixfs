@@ -1,25 +1,25 @@
-#ifndef MIXFS_FILE_BLOCK_H  
+#ifndef MIXFS_FILE_BLOCK_H
 #define MIXFS_FILE_BLOCK_H
 
-//一个inode的所有文件块管理，主要是文件逻辑块号到存储设备上块号的映射管理
+// 一个inode的所有文件块管理，主要是文件逻辑块号到存储设备上块号的映射管理
 
 #include "file_block/file_block_pos.h"
-#include "mixfs/mixfs.h"
+#include "mixfs/mixfs_info.h"
 
-typedef struct mixfs_file_block_map
-{
+typedef struct mixfs_file_block_map {
   bool dirty;
 
-  mixfs_ino ino;//注意ino合法问题
+  mixfs_ino ino;  // 注意ino合法问题
 
   /**
    * 所映射的文件大小，直接从node中读，弃用
    */
-  //mixfs_file_block_size size;
+  // mixfs_file_block_size size;
 
   /**
    * 当前block_map指向的文件偏移
-   * 块映射位置用于在查找操作时导航映射结构。当调用 find 函数时，它指向的是文件或目录中的某个位置，这个位置由块编号和偏移量共同组成。
+   * 块映射位置用于在查找操作时导航映射结构。当调用 find
+   * 函数时，它指向的是文件或目录中的某个位置，这个位置由块编号和偏移量共同组成。
    * 对于查找操作，查找范围小于一个块的大小，也可能会跨越块的边界。因此，块映射必须保存包含偏移量的位置信息，才能保证查找操作正常进行。
    */
   mixfs_file_block_pos bpos;
@@ -83,10 +83,10 @@ typedef struct mixfs_file_block_map
 /**
  * @brief (辅助函数) 从 map 获取 inode 头指针。
  */
-static inline mixfs_inode_head_t*
-mixfs_file_block_map_get_inode_head(const mixfs_file_block_map* m) {
-    if ((intptr_t)m->ino < 0) return NULL; // 防御无效 ino
-    return &(MIXFS_GET_FINODE_PTR(m->ino)->inode_head);
+static inline mixfs_inode_head_t* mixfs_file_block_map_get_inode_head(
+    const mixfs_file_block_map* m) {
+  if ((intptr_t)m->ino < 0) return NULL;  // 防御无效 ino
+  return &(MIXFS_GET_FINODE_PTR(m->ino)->inode_head);
 }
 
 /**
@@ -105,31 +105,31 @@ mixfs_file_block_map_get_inode_head(const mixfs_file_block_map* m) {
  * @brief (已修改) 判断 bpos 是否在 map 的最后一个块中。
  * @note 内部动态构建一个临时的 size 结构体进行比较。
  */
-#define mixfs_file_block_map_last(_m) \
-  ({ \
+#define mixfs_file_block_map_last(_m)                                    \
+  ({                                                                     \
     mixfs_inode_head_t* _head = mixfs_file_block_map_get_inode_head(_m); \
-    mixfs_file_block_size _temp_size = {.count = _head->block_count, .offset = _head->block_offset}; \
-    mixfs_file_block_pos_last_block(&(_m)->bpos, &_temp_size); \
+    mixfs_file_block_size _temp_size = {.count = _head->block_count,     \
+                                        .offset = _head->block_offset};  \
+    mixfs_file_block_pos_last_block(&(_m)->bpos, &_temp_size);           \
   })
 
 /**
  * @brief (已修改) 判断位置 _p 是否超出了 map 的文件末尾。
  * @note 内部动态构建一个临时的 size 结构体进行比较。
  */
-#define mixfs_file_block_map_past_end(_m, _p) \
-  ({ \
+#define mixfs_file_block_map_past_end(_m, _p)                            \
+  ({                                                                     \
     mixfs_inode_head_t* _head = mixfs_file_block_map_get_inode_head(_m); \
-    mixfs_file_block_size _temp_size = {.count = _head->block_count, .offset = _head->block_offset}; \
-    mixfs_file_block_pos_past_end(_p, &_temp_size); \
+    mixfs_file_block_size _temp_size = {.count = _head->block_count,     \
+                                        .offset = _head->block_offset};  \
+    mixfs_file_block_pos_past_end(_p, &_temp_size);                      \
   })
 
 /**
  * @brief (已修改) 设置 map 对应的最后一个块的偏移，直接写入 inode。
  */
-static inline void
-mixfs_file_block_map_set_size_offset (mixfs_file_block_map* map,
-                                      mixfs_file_block_off  offset)
-{
+static inline void mixfs_file_block_map_set_size_offset(
+    mixfs_file_block_map* map, mixfs_file_block_off offset) {
   mixfs_inode_head_t* head = mixfs_file_block_map_get_inode_head(map);
   if (head) {
     head->block_offset = offset;
@@ -139,11 +139,8 @@ mixfs_file_block_map_set_size_offset (mixfs_file_block_map* map,
   map->dirty = true;
 }
 
-
-static inline void
-mixfs_file_block_map_set_size (mixfs_file_block_map*  map,
-                               mixfs_file_block_size* size)
-{
+static inline void mixfs_file_block_map_set_size(mixfs_file_block_map* map,
+                                                 mixfs_file_block_size* size) {
   mixfs_inode_head_t* head = mixfs_file_block_map_get_inode_head(map);
   if (head) {
     head->block_offset = size->offset;
@@ -153,7 +150,6 @@ mixfs_file_block_map_set_size (mixfs_file_block_map*  map,
   }
   map->dirty = true;
 }
-
 
 /**
  * 打开（初始化）一个块映射, 将 inode 中的块映射数据复制到该映射中.
@@ -167,36 +163,33 @@ mixfs_file_block_map_set_size (mixfs_file_block_map*  map,
  * @retval 0 Successful operation.
  * @retval error_code An error occurred.
  */
-int mixfs_file_block_map_open (MixFsInfo*  fs,
-                               mixfs_ino             ino,
-                               mixfs_file_block_map* map);
+int mixfs_file_block_map_open(MixFsInfo* fs, mixfs_ino ino,
+                              mixfs_file_block_map* map);
 
 /**
  *
- * @param[in] fs 
+ * @param[in] fs
  * @param[in] map is a pointer to the map that is opened.
  *
  * @retval 0 Successful operation.
  * @retval error_code An error occurred.
  */
-int mixfs_file_block_map_close (MixFsInfo* fs,
-                                mixfs_file_block_map*   map);
+int mixfs_file_block_map_close(MixFsInfo* fs, mixfs_file_block_map* map);
 
 /**
  * 从提供的位置中查找映射中的 物理块编号
  *
  * @param[in] fs
- * @param[in] map 
+ * @param[in] map
  * @param[in] bpos 指向 要查找的块位置
  * @param[out] block 位置对应的块
  *
  * @retval 0 Successful operation.
  * @retval error_code An error occurred.
  */
-int mixfs_file_block_map_find (MixFsInfo*     fs,
-                               mixfs_file_block_map*    map,
-                               mixfs_file_block_pos*    bpos,
-                               mixfs_file_block_no*     block);
+int mixfs_file_block_map_find(MixFsInfo* fs, mixfs_file_block_map* map,
+                              mixfs_file_block_pos* bpos,
+                              mixfs_file_block_no* block);
 
 /**
  * 按照指定的块数量扩展块映射，即扩展该map对应的inode包含的文件块
@@ -209,35 +202,32 @@ int mixfs_file_block_map_find (MixFsInfo*     fs,
  * @retval 0 Successful operation.
  * @retval error_code An error occurred.
  */
-int mixfs_file_block_map_grow (MixFsInfo*   fs,
-                               mixfs_file_block_map*  map,
-                               size_t                 blocks,
-                               mixfs_file_block_no*   new_block);
+int mixfs_file_block_map_grow(MixFsInfo* fs, mixfs_file_block_map* map,
+                              size_t blocks, mixfs_file_block_no* new_block);
 
 /**
  * 按照指定的块数量缩减块映射
  *
- * @param[in] fs 
- * @param[in] map 
- * @param[in] blocks 是要缩减的块数量。如果该数量超过映射当前的块数，则映射会被清空
+ * @param[in] fs
+ * @param[in] map
+ * @param[in] blocks
+ * 是要缩减的块数量。如果该数量超过映射当前的块数，则映射会被清空
  *
  * @retval 0 Successful operation.
  * @retval error_code An error occurred.
  */
-int mixfs_file_block_map_shrink (MixFsInfo*    fs,
-                                 mixfs_file_block_map*   map,
-                                 size_t                  blocks);
+int mixfs_file_block_map_shrink(MixFsInfo* fs, mixfs_file_block_map* map,
+                                size_t blocks);
 
 /**
  * 释放映射中的所有块
  *
- * @param[in] fs 
+ * @param[in] fs
  * @param[in] map
  *
  * @retval 0 Successful operation.
  * @retval error_code An error occurred.
  */
-int mixfs_file_block_map_free_all (MixFsInfo* fs,
-                                   mixfs_file_block_map*   map);
+int mixfs_file_block_map_free_all(MixFsInfo* fs, mixfs_file_block_map* map);
 
 #endif

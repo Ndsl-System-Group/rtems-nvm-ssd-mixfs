@@ -45,7 +45,7 @@ typedef struct MixFsInfo {
 
 // ****************************** Public API ******************************
 
-MixFsInfo* InitMixFsInfo(void);
+MixFsInfo* InitMixFsInfo(void* nvm_base_ptr, void* ssd_base_ptr);
 
 void MixfsLockInit(MixFsInfo* this);
 void MixfsLock(MixFsInfo* this);
