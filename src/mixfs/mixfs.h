@@ -4,14 +4,15 @@
 #include <rtems/diskdevs.h>
 #include <rtems/imfsimpl.h>
 
+#include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 #include "mkfs_tools/ssa.h"
 #include "mkfs_tools/super_block.h"
 #include "node/inode.h"
 #include "node_manager/node_manager.h"
-#include "nvm_malloc/NvmAllocator.h"
+#include "nvm_accessor/nvm_accessor.h"
+#include "nvm_malloc/include/NvmAllocator.h"
 #include "ssd_accessor/ssd_accessor.h"
 #include "ssd_free_block_manager/ssd_free_block_manager.h"
-#include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 
 typedef struct MixFsInfo {
   SuperBlock* super_block;
@@ -21,6 +22,9 @@ typedef struct MixFsInfo {
   rtems_disk_device* disk;    // SSD设备
   SsdAccessor* ssd_accessor;  // 使用内存模拟 SSD
 
+  // NvmAccessor* nvm_accessor;
+  // NvmAllocator* nvm_allocator;
+
   SsdFreeBlockManager* ssd_free_block_manager;
   NodeManager* inode_manager;
   Ssa* ssa;
@@ -29,12 +33,14 @@ typedef struct MixFsInfo {
 
   rtems_recursive_mutex lock;
 
+  /********************************************/
+
   rtems_chain_control buffers;
   uint32_t buffers_count;
 
   rtems_chain_control file_shares;
 
-  lbnPbnMap* lbn_pbn_map;
+  LbnPbnMap* lbn_pbn_map;
 } MixFsInfo;
 
 // ****************************** Public API ******************************

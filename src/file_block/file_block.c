@@ -4,7 +4,7 @@
 
 #include"file_block.h"
 #include "node/inode.h"
-#include"nvm_malloc/NvmAllocator.h"
+#include"NvmAllocator.h"
 #include"ssd_free_block_manager/ssd_free_block_manager.h"
 #include "lbn_pbn_mapper/lbn_pbn_mapper.h"
 

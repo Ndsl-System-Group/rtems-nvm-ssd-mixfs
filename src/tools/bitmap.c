@@ -1,10 +1,7 @@
 #include "bitmap.h"
 
 #include <errno.h>
-#include <limits.h>
 #include <stdlib.h>
-
-#include "mixfs/mkfs_tools/nvm_allocator/nvm_allocator.h"
 
 // ****************************** Private API ******************************
 

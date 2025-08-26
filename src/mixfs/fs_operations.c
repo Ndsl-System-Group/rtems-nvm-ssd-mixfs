@@ -6,6 +6,7 @@
 #include "mixfs.h"
 #include "node/inode.h"
 #include "node/link.h"
+#include "ssd_free_block_manager/ssd_free_block_manager.h"
 
 // ****************************** Private API ******************************
 
@@ -35,6 +36,7 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
       rtems_filesystem_eval_path_get_currentloc(ctx);
   MixFsInfo *mixfs_info = (MixFsInfo *)currentloc->mt_entry->fs_info;
   mixfs_inode_head_t *node = (mixfs_inode_head_t *)currentloc->node_access;
+  mixfs_dinode_t *dir_node = MIXFS_GET_DINODE_PTR(node);
 
   int eval_flags = rtems_filesystem_eval_path_get_flags(ctx);
   // 不使用原来系统的侵入式方案
@@ -44,8 +46,8 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
   }
 
-  mixfs_inode_head_t *looking_node = NULL;
-  if (!FindEntryInDirNode(node, &looking_node, token)) {
+  void *looking_node = NULL;
+  if (!FindEntryInDirNode(dir_node, &looking_node, token)) {
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
   }
 
@@ -88,7 +90,9 @@ int MixFsMknod(const rtems_filesystem_location_info_t *parentloc,
     return -EACCES;
   }
 
-  if (mixfs_node_init(parent_node, NULL, mode, name, namelen) != 0) {
+  // TODO(): 应先转换成 ino 再换成 指针
+  mixfs_dinode_t *parent_dnode = MIXFS_GET_DINODE_PTR(parent_node);
+  if (mixfs_create_node(parent_dnode, NULL, mode, name, namelen) != 0) {
     return -ENOMEM;
   }
 
@@ -106,10 +110,15 @@ int MixfsRmnod(const rtems_filesystem_location_info_t *parentloc,
     return EACCES;
   }
 
+  mixfs_dinode_t *parent_dnode = MIXFS_GET_DINODE_PTR(parent_node);
+  mixfs_ino parent_dnode_ino = MIXFS_GET_DINO_FROM_PTR(parent_dnode);
+  mixfs_ino node_ino = MIXFS_GET_DINO_FROM_PTR(node);
   uint32_t entry_offset;
-  find_entry(parent_node, loc->node_access_2, &entry_offset);
+
+  find_entry(parent_dnode, loc->node_access_2, &entry_offset);
   // TODO(): 对传入的名字处理是否有越界风险？
-  mixfs_ulink(parent_node, node, entry_offset, mixfs_unlink_dir_allowed);
+  mixfs_ulink(parent_dnode_ino, node_ino, entry_offset,
+              mixfs_unlink_dir_allowed);
 }
 
 int MixfsFchmod(const rtems_filesystem_location_info_t *loc, mode_t mode) {
@@ -122,7 +131,7 @@ int MixfsChown(const rtems_filesystem_location_info_t *loc, uid_t owner,
                gid_t group) {
   mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
 
-  return chown(node, owner, group);
+  return mixfs_chown((void *)node, owner, group);
 }
 
 int MixfsCloneNode(rtems_filesystem_location_info_t *loc) {
@@ -137,7 +146,7 @@ int MixfsCloneNode(rtems_filesystem_location_info_t *loc) {
 void MixfsFreeNode(const rtems_filesystem_location_info_t *loc) {
   mixfs_inode_head_t *node = (mixfs_inode_head_t *)loc->node_access;
 
-  return release_reference(node);
+  release_reference((void *)node);
 }
 
 int MixfsMount(rtems_filesystem_mount_table_entry_t *mt_entry) {
@@ -173,7 +182,7 @@ int MixfsUnmount(rtems_filesystem_mount_table_entry_t *mt_entry) {
 // TODO(): 通过 Dram 上的信息更新 NVM 后清理 Dram
 void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
   MixFsInfo *mix_fs_inofo = temp_mt_entry->fs_info;
-  Mixfslock(mix_fs_inofo);  // TODO(): VFS 是否已经上锁？
+  MixfsLock(mix_fs_inofo);  // TODO(): VFS 是否已经上锁？
 
   // TODO(): 更新 NVM 上的 SIT
   // update_sit_by_free_block_manager(mix_fs_inofo->ssd_block_manager,
@@ -189,7 +198,7 @@ void MixFsunmountMe(rtems_filesystem_mount_table_entry_t *temp_mt_entry) {
   // TODO(): 销毁内存上的管理器
   DestorySsdAccessor(mix_fs_inofo->ssd_accessor);
   nvm_allocator_destroy();
-  FreeSsdBlockManager(mix_fs_inofo->ssd_free_block_manager);
+  DestroySsdFreeBlockManager(mix_fs_inofo->ssd_free_block_manager);
   DestoryNodeManager(mix_fs_inofo->inode_manager);
   // FreeSsaManager(mix_fs_inofo->ssa_manager);
   // FreeNvmAccessor(mix_fs_inofo->nvm_accessor);
@@ -239,13 +248,15 @@ int MixfsRename(const rtems_filesystem_location_info_t *oldparentloc,
   mixfs_ino new_parent_ino = MIXFS_GET_INO_FROM_HEAD_PTR(newparent_node);
   mixfs_ino old_node_ino = MIXFS_GET_INO_FROM_HEAD_PTR(old_node);
 
+  mixfs_dinode_t *oldparent_dnode = MIXFS_GET_DINODE_PTR(old_parent_ino);
+
   if (mixfs_link(new_parent_ino, old_node_ino, name, namelen, false)) {
     return -EFAULT;
   };
 
   uint32_t entry_offset;
   // TODO(): 对传入的名字处理是否有越界风险？
-  find_entry(oldparent_node, oldloc->node_access_2, &entry_offset);
+  find_entry(oldparent_dnode, oldloc->node_access_2, &entry_offset);
   if (mixfs_ulink(old_parent_ino, old_node_ino, entry_offset,
                   mixfs_unlink_dir_allowed)) {
     return -EFAULT;

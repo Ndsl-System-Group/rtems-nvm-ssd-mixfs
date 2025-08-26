@@ -28,13 +28,18 @@ def configure(conf):
 def build(bld):
     rtems.build(bld)
 
-    minfs_sources = bld.path.ant_glob('src/mixfs/*.c')
-    mkfs_sources = bld.path.ant_glob('src/mixfs/mkfs_tools/*.c')
+    # minfs_sources = bld.path.ant_glob('src/mixfs/*.c')
+    # mkfs_sources = bld.path.ant_glob('src/mixfs/mkfs_tools/*.c')
+    all_sources = bld.path.ant_glob('src/**/*.c', 
+                                excl='**/test_*.c **/*_test.c')
+
+    include_paths = [
+        bld.path.find_dir('src').abspath(),
+        bld.path.find_dir('src/nvm_malloc/include').abspath(),
+    ]
 
     bld(features = 'c cprogram',
         target = 'main.exe',
         cflags = '-g -O2',
-        includes = [bld.path.find_dir('src').abspath()],
-        source = [  'configure.c',
-                    'src/main.c',
-                 ] + minfs_sources + mkfs_sources )
+        includes = include_paths,
+        source = [ 'configure.c'] + all_sources )

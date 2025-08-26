@@ -5,6 +5,7 @@
 #include "const_def.h"
 #include "fs_operations.h"
 #include "mixfs.h"
+#include "node/inode.h"
 
 // ****************************** Public API ******************************
 
@@ -14,28 +15,33 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
 
   int ret = 0;
 
-  MixFsInfo* mix_fs_info = InitMixFsInfo();
-
   // TODO(): 传入 node 区域的线性地址
-  int ret = nvm_allocator_create(mix_fs_info->super_block->inode_section_offset,
-                                 kNvmLength);
+  ret = nvm_accessor_create();
+  if (ret != 0) {
+    printf("fail to init NvmAccessor\n");
+  }
+
+  ret =
+      nvm_allocator_create(nvm_accessor_get_address(), nvm_accessor_get_size());
   if (ret != 0) {
     printf("fail to init NvmAllocator\n");
   }
 
-  mixfs_dinode_t* root_dir = mix_fs_info->root_dir;
+  MixFsInfo* mix_fs_info = InitMixFsInfo();
 
   mixfs_ino root_dir_ino;
-  ret = mixfs_node_init(
+  ret = mixfs_create_node(
       NULL, &root_dir_ino,
       S_IFDIR | S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, "/", 1);
+  mix_fs_info->root_dir =
+      MIXFS_GET_INODE_HEAD_PTR(root_dir_ino);  // TODO(): 消警告
 
   mt_entry->fs_info = mix_fs_info;
   mt_entry->ops = &kMixfsOps;
 
   rtems_filesystem_location_info_t* rootloc = &mt_entry->mt_fs_root->location;
   // TODO(): 文件 inode 操作表(.c 文件还没暴露出 MixFS_dir_handlers)
-  // rootloc->handlers = &MixFS_dir_handlers;
+  rootloc->handlers = &mixfs_dir_handlers;
   rootloc->node_access = &mix_fs_info->root_dir;
 
   printf("minifs file system mounted successfully.\n");

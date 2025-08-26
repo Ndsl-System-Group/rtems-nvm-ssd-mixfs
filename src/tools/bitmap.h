@@ -1,8 +1,11 @@
 #pragma once
 
 // #include <rtems/thread.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "mixfs/mkfs_tools/nvm_allocator/nvm_allocator.h"
 
 typedef struct BitMap {
   uint64_t size;

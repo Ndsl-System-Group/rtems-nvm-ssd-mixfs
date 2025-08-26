@@ -3,7 +3,7 @@
 #include "check_point.h"
 #include "const_def.h"
 #include "inode_section.h"
-#include "nvm_allocator.h"
+#include "nvm_allocator/nvm_allocator.h"
 #include "sit.h"
 #include "ssa.h"
 #include "super_block.h"
@@ -54,8 +54,9 @@ int main() {
   uint32_t sit_offset = PtrToOffset(nvm_allcoator, sit_ptr);
   uint32_t ssa_offset = PtrToOffset(nvm_allcoator, ssa_ptr);
   uint32_t inode_section_offset = PtrToOffset(nvm_allcoator, inode_section_ptr);
-  int ret = InitSuperBlock(nvm_allcoator, total_ssd_blocks, check_point_offset,
-                           sit_offset, ssa_offset, inode_section_offset);
+  int ret =
+      InitSuperBlock(super_block_ptr, total_ssd_blocks, check_point_offset,
+                     sit_offset, ssa_offset, inode_section_offset);
   if (ret != 0) {
     fprintf(stderr, "Failed to initialize super block\n");
     goto fail_all;

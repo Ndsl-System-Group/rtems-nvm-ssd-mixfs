@@ -10,7 +10,7 @@
 
 #include "node/hashtable.h"
 #include "node/inode.h"
-#include "mixfs.h"
+#include "mixfs/mixfs.h" // 8.26 联调
 
 /**
  * 打开目录节点，初始化目录文件描述符的相关信息。
@@ -183,7 +183,7 @@ rtems_MixFS_dir_fstat (const rtems_filesystem_location_info_t* pathloc, struct s
 //   return 0;
 // }
 
-const rtems_filesystem_file_handlers_r MixFS_dir_handlers = {
+const rtems_filesystem_file_handlers_r mixfs_dir_handlers = { // 8.26 联调
   .open_h      = rtems_MixFS_dir_open,
   .close_h     = rtems_MixFS_dir_close,
   .read_h      = rtems_MixFS_dir_read,

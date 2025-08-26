@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "mixfs.h"
 #include "mount_me.h"
@@ -10,10 +11,10 @@ void FsInitTest(void) {
 
   ret = rtems_filesystem_register("mixfs", MinifsMountMe);
   if (ret != 0) {
-    printf("Failed to register minifs: %s\n", strerror(errno));
+    printf("Failed to register mixfs: %s\n", strerror(errno));
     return;
   }
-  printf("Successfully registered file system type 'minifs'.\n");
+  printf("Successfully registered file system type 'mixfs'.\n");
 
   // 2. 创建挂载点的父目录 /mnt
   printf("INFO: Attempting to create directory /mnt...\n");
@@ -41,7 +42,7 @@ void FsInitTest(void) {
   // 3. "建筑落成并网": 挂载minifs实例到/mnt/mfs
   ret = mount(NULL,        // source: 对于内存文件系统，源是NULL
               "/mnt/mfs",  // target: 挂载点
-              "minifs",    // filesystemtype: 我们注册的类型
+              "mixfs",    // filesystemtype: 我们注册的类型
               RTEMS_FILESYSTEM_READ_WRITE,  // options
               NULL                          // data: 传给mount_h的额外数据
   );

@@ -8,54 +8,56 @@
 
 // ****************************** Private API ******************************
 
-int BuildSsdFreeBlockManagerBySit(SsdFreeBlockManager* ssd_free_block_manager,
-                                  Sit* sit, NvmAccessor* nvm_accessor) {
-  if (ssd_free_block_manager == NULL || sit == NULL || nvm_accessor == NULL) {
-    return -EINVAL;
-  }
+// int BuildSsdFreeBlockManagerBySit(SsdFreeBlockManager*
+// ssd_free_block_manager,
+//                                   Sit* sit, NvmAccessor* nvm_accessor) {
+//   if (ssd_free_block_manager == NULL || sit == NULL || nvm_accessor == NULL)
+//   {
+//     return -EINVAL;
+//   }
 
-  BitMap* bit_map = OffsetToPTr(nvm_accessor, sit->bit_map_offset);
-  if (bit_map == NULL) {
-    return -EFAULT;
-  }
+//   BitMap* bit_map = OffsetToPTr(nvm_accessor, sit->bit_map_offset);
+//   if (bit_map == NULL) {
+//     return -EFAULT;
+//   }
 
-  const uint64_t map_size = GetBitMapSize(bit_map);
-  if (map_size == 0) {
-    return 0;
-  }
-  const uint64_t word_count = (map_size + 63) / 64;
+//   const uint64_t map_size = GetBitMapSize(bit_map);
+//   if (map_size == 0) {
+//     return 0;
+//   }
+//   const uint64_t word_count = (map_size + 63) / 64;
 
-  for (uint64_t word_index = 0; word_index < word_count; word_index++) {
-    uint64_t word = GetWord(bit_map, word_index);
+//   for (uint64_t word_index = 0; word_index < word_count; word_index++) {
+//     uint64_t word = GetWord(bit_map, word_index);
 
-    if (word == ~0ULL) {  // 全1
-      continue;
-    }
+//     if (word == ~0ULL) {  // 全1
+//       continue;
+//     }
 
-    uint64_t inverse_word = ~word;
+//     uint64_t inverse_word = ~word;
 
-    if (word_index == word_count - 1 && (map_size % kBitsPerWord) != 0) {
-      int valid_bits = map_size % kBitsPerWord;
-      inverse_word &= (1ULL << valid_bits) - 1;
-    }
+//     if (word_index == word_count - 1 && (map_size % kBitsPerWord) != 0) {
+//       int valid_bits = map_size % kBitsPerWord;
+//       inverse_word &= (1ULL << valid_bits) - 1;
+//     }
 
-    while (inverse_word != 0) {
-      int start_bit_in_word = __builtin_ctzll(inverse_word);  // 找到第一个1
+//     while (inverse_word != 0) {
+//       int start_bit_in_word = __builtin_ctzll(inverse_word);  // 找到第一个1
 
-      const uint64_t interval_mask =
-          (inverse_word + (1ULL << start_bit_in_word)) ^ inverse_word;
+//       const uint64_t interval_mask =
+//           (inverse_word + (1ULL << start_bit_in_word)) ^ inverse_word;
 
-      int length = __builtin_popcountll(interval_mask);  // 计算掩码中1的个数
+//       int length = __builtin_popcountll(interval_mask);  // 计算掩码中1的个数
 
-      inverse_word &= ~interval_mask;
+//       inverse_word &= ~interval_mask;
 
-      // TODO(): 按照逻辑来说已经不需要检查 start
-      uint64_t start = (word_index * kBitsPerWord) + start_bit_in_word;
+//       // TODO(): 按照逻辑来说已经不需要检查 start
+//       uint64_t start = (word_index * kBitsPerWord) + start_bit_in_word;
 
-      FreeSsdBlock(ssd_free_block_manager, start, length);
-    }
-  }
-};
+//       FreeSsdBlock(ssd_free_block_manager, start, length);
+//     }
+//   }
+// };
 
 // ****************************** Public API ******************************
 
@@ -108,9 +110,10 @@ MixFsInfo* InitMixFsInfo(void) {
 
   if (mix_fs_info->super_block->safety_info) {
     // TODO(): 从 SIT 构建 ssd_free_block_manager(扫描位图)
-    Sit* sit = OffsetToPTr(nvm_accessor, mix_fs_info->super_block->sit_offset);
-    int ret = BuildSsdFreeBlockManagerBySit(ssd_free_block_manager, sit,
-                                            nvm_accessor);
+    // Sit* sit = OffsetToPTr(nvm_accessor,
+    // mix_fs_info->super_block->sit_offset);
+    // int ret = BuildSsdFreeBlockManagerBySit(ssd_free_block_manager, sit,
+    //                                         nvm_accessor);
     // TODO(): 从 SSA 构建 ssa
   } else {
     // TODO(): 从 InodeSection --> SIT --> ssd_free_block_manager

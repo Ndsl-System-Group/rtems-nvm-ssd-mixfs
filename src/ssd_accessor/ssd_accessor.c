@@ -57,7 +57,7 @@ SsdAccessor* InitSsdAccessor(void* ssd_base_address, uint32_t ssd_length) {
 void DestorySsdAccessor(SsdAccessor* this) {
   if (this == NULL || this->valid == false) {
     printf("Unvalid SsdAccessor\n");
-    return -EINVAL;
+    return;
   }
   free(this->ssd_base_address);
   this->valid = false;

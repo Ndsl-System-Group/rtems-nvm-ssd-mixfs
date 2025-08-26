@@ -2,15 +2,10 @@
 
 #include <malloc.h>
 
-#include "nvm_malloc/NvmAllocator.h"
-
 static const uint32_t kFileNodeSize = 1024;
 static const uint32_t kDirNodeSize = 4096;
 
-NodeManager* InitNodeManager(NvmAllocator* nvm_allocator) {
-  if (nvm_allocator == NULL) {
-    return NULL;
-  }
+NodeManager* InitNodeManager() {
   NodeManager* node_manager = calloc(1, sizeof(NodeManager));
   if (node_manager == NULL) {
     return NULL;
@@ -44,7 +39,7 @@ void FreeDirNode(mixfs_dinode_t* dir_node_ptr) {
   nvm_free(dir_node_ptr);
 };
 
-void FreeFileNode(NodeManager* this, mixfs_finode_t* file_node_ptr) {
+void FreeFileNode(mixfs_finode_t* file_node_ptr) {
   if (file_node_ptr == NULL) {
     return;
   }

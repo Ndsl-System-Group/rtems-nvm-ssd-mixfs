@@ -6,7 +6,7 @@
 // 当 dinode 存不下的时候，重新申请一个hashtable（ht），挂载在一个链表上面
 typedef struct ht_chain_node_t
 {
-  ht_chain_node_t* next;
+  struct ht_chain_node_t* next; // 8.26 联调
   
   HashTable_t extra_hashtable;
 
