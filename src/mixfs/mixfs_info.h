@@ -29,7 +29,7 @@ typedef struct MixFsInfo {
   NodeManager* inode_manager;
   Ssa* ssa;
 
-  mixfs_inode_head_t* root_dir;
+  // mixfs_inode_head_t* root_dir;
 
   rtems_recursive_mutex lock;
 

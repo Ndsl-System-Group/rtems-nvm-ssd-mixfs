@@ -13,4 +13,5 @@ typedef struct InodeSection {
 
 // ****************************** Public API ******************************
 
-InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size);
+InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size,
+                               uintptr_t *root_dino_out);

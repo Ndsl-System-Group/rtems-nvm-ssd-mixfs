@@ -20,8 +20,9 @@ SuperBlock *AllocSuperBlock(NvmAllocator *nvm_allcoator) {
 }
 
 int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
-                   uint32_t check_point_offset, uint32_t sit_offset,
-                   uint32_t ssa_offset, uint32_t inode_section_offset) {
+                   uint32_t root_inode, uint32_t check_point_offset,
+                   uint32_t sit_offset, uint32_t ssa_offset,
+                   uint32_t inode_section_offset) {
   if (this == NULL) {
     printf("SuperBlock haven't allocated!\n");
     return -EINVAL;
@@ -32,7 +33,7 @@ int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
   this->ssd_block_size = kSsdBlockSize;
 
   // 第一个节点的位置
-  this->root_inode = inode_section_offset;
+  this->root_inode_offset = root_inode;
 
   this->check_point_offset = check_point_offset;
   this->sit_offset = sit_offset;

@@ -8,6 +8,9 @@
 #include "node/link.h"
 #include "ssd_free_block_manager/ssd_free_block_manager.h"
 
+// 定义一个日志前缀，便于识别
+#define MIXFS_EVAL_LOG "[MixFS Eval] "
+
 // ****************************** Private API ******************************
 
 void MixfsInstanceLock(const rtems_filesystem_mount_table_entry_t *mt_entry) {
@@ -26,30 +29,48 @@ static bool MixfsIsDirectory(rtems_filesystem_eval_path_context_t *ctx,
       rtems_filesystem_eval_path_get_currentloc(ctx);
   mixfs_inode_head_t *node = (mixfs_inode_head_t *)currentloc->node_access;
 
+  // 记录检查和结果
+  bool is_dir_result = is_dir(node);
+  printf(MIXFS_EVAL_LOG "is_directory() 检查节点 %p -> %s\n", (void *)node,
+         is_dir_result ? "是目录" : "不是目录");
+
   return is_dir(node);
 }
 
 static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
     rtems_filesystem_eval_path_context_t *ctx, void *arg, const char *token,
     size_t tokenlen) {
+  // 使用 "%.*s" 来安全地打印token，因为它不是以null结尾的
+  printf(MIXFS_EVAL_LOG "eval_token() 正在查找 '%.*s' (长度=%zu)\n",
+         (int)tokenlen, token, tokenlen);
+
   rtems_filesystem_location_info_t *currentloc =
       rtems_filesystem_eval_path_get_currentloc(ctx);
   MixFsInfo *mixfs_info = (MixFsInfo *)currentloc->mt_entry->fs_info;
   mixfs_inode_head_t *node = (mixfs_inode_head_t *)currentloc->node_access;
   mixfs_dinode_t *dir_node = MIXFS_GET_DINODE_PTR(node);
 
+  printf(MIXFS_EVAL_LOG "  - 在目录节点中: %p\n", (void *)node);
+
   int eval_flags = rtems_filesystem_eval_path_get_flags(ctx);
   // 不使用原来系统的侵入式方案
   // bool access_ok = rtems_filesystem_eval_path_check_access(
   //     ctx, eval_flags, node->mode, node->std_uid, node->std_gid);
   if (!check_flag(node, eval_flags)) {
+    printf(MIXFS_EVAL_LOG "  - 权限检查失败 (check_flag)\n");
+    printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_NO_ENTRY\n");
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
   }
+  printf(MIXFS_EVAL_LOG "  - 权限检查通过\n");
 
   void *looking_node = NULL;
   if (!FindEntryInDirNode(dir_node, &looking_node, token)) {
+    printf(MIXFS_EVAL_LOG "  - 在目录中 未找到 '%.*s'\n", (int)tokenlen, token);
+    printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_NO_ENTRY\n");
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
   }
+  printf(MIXFS_EVAL_LOG "  - 找到条目 '%.*s' -> 指向节点 %p\n", (int)tokenlen,
+         token, looking_node);
 
   // TODO(): 符号链接处理
   // bool is_link = IsLink(entry_node);
@@ -62,14 +83,21 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
 
   if (!rtems_filesystem_eval_path_has_path(ctx)) {
     currentloc->node_access_2 = token;  // TODO(): token 的生命周期？
+                                        // 这是路径的最后一个组件
+    printf(MIXFS_EVAL_LOG "  - 这是路径的最后一个组件。\n");
+    printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_DONE\n");
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_DONE;
   }
 
   if (is_dir(looking_node)) {
+    printf(MIXFS_EVAL_LOG "  - 是一个目录，且路径未结束。\n");
+    printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_CONTINUE\n");
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_CONTINUE;
   }
 
+  printf(MIXFS_EVAL_LOG "  - 错误: 不是目录，但路径未结束。\n");
   rtems_filesystem_eval_path_error(ctx, ENOTDIR);
+  printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_DONE\n");
   return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_DONE;
 }
 

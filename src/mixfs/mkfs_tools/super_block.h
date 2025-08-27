@@ -16,7 +16,7 @@ typedef struct SuperBlock {
   uint32_t ssd_free_blocks;
   uint32_t ssd_block_size;
 
-  uint32_t root_inode;
+  uint32_t root_inode_offset;
 
   uint32_t check_point_offset;
   uint32_t sit_offset;
@@ -33,5 +33,6 @@ typedef struct SuperBlock {
 SuperBlock *AllocSuperBlock(NvmAllocator *nvm_allcoator);
 
 int InitSuperBlock(SuperBlock *this, uint32_t ssd_total_blocks,
-                   uint32_t check_point_offset, uint32_t sit_offset,
-                   uint32_t ssa_offset, uint32_t inode_section_offset);
+                   uint32_t root_inode, uint32_t check_point_offset,
+                   uint32_t sit_offset, uint32_t ssa_offset,
+                   uint32_t inode_section_offset);

@@ -4,10 +4,12 @@
 #include <malloc.h>
 
 #include "nvm_allocator/nvm_allocator.h"
+#include "root_dir.h"
 
 // ****************************** Public API ******************************
 
-InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size) {
+InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size,
+                               uintptr_t *root_dino_out) {
   if (size == 0) {
     return NULL;
   }
@@ -18,9 +20,17 @@ InodeSection *InitInodeSection(NvmAllocator *nvm_allcoator, uint32_t size) {
     return NULL;
   }
 
-  // ? 此时申请一个根目录节点或是延后到挂载的时候
   inode_section->inode_area_offset = NvmCurrentOffset(nvm_allcoator);
   inode_section->size = size;
+
+  mixfs_ino root_dino;
+  int ret = MixfsCreateRootDir(nvm_allcoator, &root_dino);
+  if (ret != 0) {
+    fprintf(stderr, "Failed to create root node\n");
+    return NULL;
+  }
+
+  *root_dino_out = root_dino;
 
   return inode_section;
 }

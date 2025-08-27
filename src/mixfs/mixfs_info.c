@@ -62,7 +62,8 @@
 // ****************************** Public API ******************************
 
 // TODO(): 错误处理
-MixFsInfo* InitMixFsInfo(void* nvm_base_ptr, void* ssd_base_ptr) {  // TODO(): 暂时传入指针
+MixFsInfo* InitMixFsInfo(void* nvm_base_ptr,
+                         void* ssd_base_ptr) {  // TODO(): 暂时传入指针
   MixFsInfo* mix_fs_info = calloc(1, kNvmBlockSize);
   if (mix_fs_info == NULL) {
     printf("Failed to allocate memory for MixFsInfo.\n");
@@ -120,6 +121,8 @@ MixFsInfo* InitMixFsInfo(void* nvm_base_ptr, void* ssd_base_ptr) {  // TODO(): �
     // mix_fs_info->super_block->inode_section_offset);
     // TODO(): 从 InodeSection 构建 ssa
   }
+
+  return mix_fs_info;
 
 fail:
 }

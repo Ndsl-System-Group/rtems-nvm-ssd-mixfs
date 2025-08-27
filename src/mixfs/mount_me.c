@@ -31,20 +31,18 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
 
   MixFsInfo* mix_fs_info = InitMixFsInfo(nvm_base_ptr, NULL);
 
-  mixfs_ino root_dir_ino;
-  ret = mixfs_create_node(
-      NULL, &root_dir_ino,
-      S_IFDIR | S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, "/", 1);
-  mix_fs_info->root_dir =
-      MIXFS_GET_INODE_HEAD_PTR(root_dir_ino);  // TODO(): 消警告
-
   mt_entry->fs_info = mix_fs_info;
   mt_entry->ops = &kMixfsOps;
 
   rtems_filesystem_location_info_t* rootloc = &mt_entry->mt_fs_root->location;
-  // TODO(): 文件 inode 操作表(.c 文件还没暴露出 MixFS_dir_handlers)
+  rootloc->mt_entry = mt_entry;
   rootloc->handlers = &mixfs_dir_handlers;
-  rootloc->node_access = &mix_fs_info->root_dir;
+  printf(
+      "nvm_base_ptr before pointer calculate is %p, root_inode_offset is %x \n",
+      nvm_base_ptr, mix_fs_info->super_block->root_inode_offset);
+  rootloc->node_access =
+      (char*)nvm_base_ptr + mix_fs_info->super_block->root_inode_offset;
+  printf("rootloc->node_access is %p \n", rootloc->node_access);
 
   printf("minifs file system mounted successfully.\n");
   return 0;
