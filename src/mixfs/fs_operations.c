@@ -103,7 +103,7 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
   printf(MIXFS_EVAL_LOG "  - 权限检查通过\n");
 
   void *looking_node = NULL;
-  if (!FindEntryInDirNode(dir_node, &looking_node, token)) {
+  if (!FindEntryInDirNode(dir_node, &looking_node, token, tokenlen)) {
     printf(MIXFS_EVAL_LOG "  - 在目录中 未找到 '%.*s'\n", (int)tokenlen, token);
     printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_NO_ENTRY\n");
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
@@ -120,6 +120,11 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
     printf(MIXFS_EVAL_LOG " - 子节点增加引用计数失败\n");
   };
   currentloc->node_access = looking_node;
+  if (is_dir(looking_node)) {
+    currentloc->handlers = &mixfs_dir_handlers;
+  } else {
+    currentloc->handlers = &mixfs_file_handlers;
+  }
 
   // TODO(): 符号链接处理
   // bool is_link = IsLink(entry_node);
@@ -162,12 +167,17 @@ int MixFsMknod(const rtems_filesystem_location_info_t *parentloc,
   mixfs_inode_head_t *parent_node =
       (mixfs_inode_head_t *)parentloc->node_access;
 
+  // **日志注入**
+  printf("\n--- Mknod Log ---\n");
+  printf("  - Parent Node: %p\n", parent_node);
+  printf("  - New Name   : '%.*s' (len=%zu)\n", (int)namelen, name, namelen);
+  printf("  - New Mode   : %o (octal)\n", mode);
+  printf("-----------------\n");
+
   int flags = S_IRWXU;
   if (!check_flag(parent_node, flags)) {
     return -EACCES;
   }
-
-  printf("[MixFsMknod] MixFsMknod called!\n");
 
   // TODO(): 应先转换成 ino 再换成 指针
   mixfs_dinode_t *parent_dnode = MIXFS_GET_DINODE_PTR(parent_node);

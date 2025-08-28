@@ -128,6 +128,11 @@ bool check_flag(void* node, uint16_t flags) {
     return false;
   }
 
+  // 联调 8.28
+  if (flags == 0) {
+    return true;
+  }
+
   mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
   return (node_head->mode & flags) != 0 ? true : false;
 }
