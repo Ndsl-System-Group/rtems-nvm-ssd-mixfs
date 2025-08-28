@@ -113,9 +113,9 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
 
   rtems_filesystem_eval_path_clear_token(ctx);
 
-  // if (release_reference(dir_node)) {
-  //   printf(MIXFS_EVAL_LOG " - 父节点减少引用计数失败\n");
-  // };
+  if (release_reference(dir_node)) {
+    printf(MIXFS_EVAL_LOG " - 父节点减少引用计数失败\n");
+  };
   if (increase_reference(looking_node)) {
     printf(MIXFS_EVAL_LOG " - 子节点增加引用计数失败\n");
   };
