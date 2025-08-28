@@ -237,7 +237,7 @@ int dinode_get_sum_entries(mixfs_dinode_t* dinode);
 
 bool is_dir(void* node);
 bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node,
-                        const char* token);
+                        const char* token, size_t tokenlen);
 bool check_flag(void* node, uint16_t flags);
 int del_entry(mixfs_dinode_t* dir_node, uint32_t entry_off);
 int add_entry(mixfs_dinode_t* dir_node, mixfs_ino entry_ino, const char* name,

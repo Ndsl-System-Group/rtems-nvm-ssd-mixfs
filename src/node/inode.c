@@ -59,7 +59,7 @@ mixfs_ino find_entry(mixfs_dinode_t* dir_node, const char* name,
  *
  */
 bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node,
-                        const char* token) {
+                        const char* token, size_t tokenlen) {
   if (!dir_node) {
     printf("FindEntryInDirNode: dir_node==NULL\n");
     errno = EINVAL;
@@ -79,10 +79,14 @@ bool FindEntryInDirNode(mixfs_dinode_t* dir_node, void** entry_node,
   }
 
   uint32_t entry_off;
+  char name[MIXFS_FILENAME_MAX + 1];
+  strncpy(name, token, tokenlen);
+  name[tokenlen] = '\0';  // 确保字符串以 null 结尾
+
   mixfs_ino entry_ino = find_entry(
-      dir_node, token, &entry_off);  // 在 dinode 节点内部的 hash 表查找 ino 号
+      dir_node, name, &entry_off);  // 在 dinode 节点内部的 hash 表查找 ino 号
   if (entry_ino == EMPTY_INO) {
-    printf("FindEntryInDirNode: no token: %s\n", token);
+    printf("FindEntryInDirNode: no token: %s\n", name);
     errno = ENOENT;
     return false;
   }
