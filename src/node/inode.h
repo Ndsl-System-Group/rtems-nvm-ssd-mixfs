@@ -25,11 +25,11 @@ typedef uint64_t mixfs_time;
 
 typedef struct mixfs_inode_head_t {
   uint16_t links;  // 硬链接计数
-  uint16_t mode;  // 文件模式：包含文件类型（如普通文件、目录）和访问权限。
+  uint16_t mode;   // 文件模式：包含文件类型（如普通文件、目录）和访问权限。
   uint16_t reference_count;  // 内存引用计数
 
   uint16_t block_offset;  // 块内偏移量：最后一个数据块中有效数据的字节数。
-  uint32_t block_count;  // 文件数据占用的逻辑块总数。
+  uint32_t block_count;   // 文件数据占用的逻辑块总数。
 
   uint32_t std_uid;  // 文件所有者的用户标识符
   uint32_t std_gid;  // 文件所有者的组标识符。
@@ -246,8 +246,20 @@ mixfs_ino find_entry(mixfs_dinode_t* dir_node, const char* name,
                      uint32_t* entry_off);
 int mixfs_fchomd(void* node, uint16_t mode);
 int mixfs_chown(void* node, uint32_t owner, uint32_t group);
-int release_reference(void* node);
-int increase_reference(void* node);
+// int release_reference(void* node);
+// int increase_reference(void* node);
+
+// **原则**: 头文件只做声明，不做定义。
+// 我们只声明底层函数的原型，让链接器知道它们的存在。
+// `_logged` 后缀表明这些是内部实现，不应被直接调用。
+int _increase_reference_logged(void* node, const char* caller_func);
+int _release_reference_logged(void* node, const char* caller_func);
+
+// **原则**: 宏是接口的一部分，必须在头文件中定义。
+// `__func__` 会在调用点（即包含此头文件的.c文件中）被正确地展开。
+#define increase_reference(node) _increase_reference_logged(node, __func__)
+#define release_reference(node) _release_reference_logged(node, __func__)
+
 int mixfs_inode_free(mixfs_ino node_ino);
 bool mixfs_dir_empty(mixfs_dinode_t* dinode);
 

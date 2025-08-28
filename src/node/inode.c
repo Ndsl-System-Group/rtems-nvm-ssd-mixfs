@@ -267,23 +267,39 @@ int mixfs_chown(void* node, uint32_t owner, uint32_t group) {
   return 0;
 }
 
-/**
- * @brief 释放一个 inode 的内存引用计数。
- *
- * @param node 指向 inode 头部 (mixfs_inode_head_t) 的通用指针。
- * @return 0 成功；非 0 失败，返回相应的errno。
- *
- */
-int release_reference(void* node) {
+// **第1步: 创建底层的、带有上下文参数的日志函数**
+// 它们不再直接被调用，而是作为宏的实现细节。
+// `caller_func` 参数将由宏自动填充。
+int _increase_reference_logged(void* node, const char* caller_func) {
   if (!node) {
-    printf("release_reference: invalid dinode pointer\n");
+    // 为了避免在日志函数内部产生副作用，我们不设置errno
     return EINVAL;
   }
-
   mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
 
-  if (!node_head->reference_count) {
-    printf("release_reference: reference_count underflow or zero \n");
+  printf("[REF_COUNT] ++ INCREASE from %-20s | Node %p | Count %u -> %u\n",
+         caller_func, node, node_head->reference_count,
+         node_head->reference_count + 1);
+
+  node_head->reference_count++;
+  return 0;
+}
+
+int _release_reference_logged(void* node, const char* caller_func) {
+  if (!node) {
+    return EINVAL;
+  }
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
+
+  printf("[REF_COUNT] -- RELEASE  from %-20s | Node %p | Count %u -> %u\n",
+         caller_func, node, node_head->reference_count,
+         node_head->reference_count - 1);
+
+  if (node_head->reference_count == 0) {
+    printf("[REF_COUNT] FATAL: Underflow detected by %s for node %p!\n",
+           caller_func, node);
+    // 在RTEMS中，你可能会触发一个断言或进入一个致命错误处理函数
+    // For example: rtems_fatal_error_occurred(RTEMS_INTERNAL_ERROR);
     return EINVAL;
   }
 
@@ -291,24 +307,48 @@ int release_reference(void* node) {
   return 0;
 }
 
-/**
- * @brief 增加一个 inode 的内存引用计数。
- *
- * @param node 指向 inode 头部 (mixfs_inode_head_t) 的通用指针。
- * @return 0 成功；非 0 失败，返回相应的errno。
- *
- */
-int increase_reference(void* node) {
-  if (!node) {
-    printf("release_reference: invalid dinode pointer\n");
-    return EINVAL;
-  }
+// /**
+//  * @brief 释放一个 inode 的内存引用计数。
+//  *
+//  * @param node 指向 inode 头部 (mixfs_inode_head_t) 的通用指针。
+//  * @return 0 成功；非 0 失败，返回相应的errno。
+//  *
+//  */
+// int release_reference(void* node) {
+//   if (!node) {
+//     printf("release_reference: invalid dinode pointer\n");
+//     return EINVAL;
+//   }
 
-  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
+//   mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
 
-  node_head->reference_count++;
-  return 0;
-}
+//   if (!node_head->reference_count) {
+//     printf("release_reference: reference_count underflow or zero \n");
+//     return EINVAL;
+//   }
+
+//   node_head->reference_count--;
+//   return 0;
+// }
+
+// /**
+//  * @brief 增加一个 inode 的内存引用计数。
+//  *
+//  * @param node 指向 inode 头部 (mixfs_inode_head_t) 的通用指针。
+//  * @return 0 成功；非 0 失败，返回相应的errno。
+//  *
+//  */
+// int increase_reference(void* node) {
+//   if (!node) {
+//     printf("release_reference: invalid dinode pointer\n");
+//     return EINVAL;
+//   }
+
+//   mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
+
+//   node_head->reference_count++;
+//   return 0;
+// }
 
 static int mixfs_create_dinode(mixfs_ino* d_ino, uint16_t mode) {
   mixfs_ino ino = AllocDirNode();
