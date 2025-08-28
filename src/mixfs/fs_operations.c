@@ -47,21 +47,24 @@ static rtems_filesystem_eval_path_generic_status MixfsEvalToken(
   rtems_filesystem_location_info_t *currentloc =
       rtems_filesystem_eval_path_get_currentloc(ctx);
   MixFsInfo *mixfs_info = (MixFsInfo *)currentloc->mt_entry->fs_info;
-  mixfs_inode_head_t *node = (mixfs_inode_head_t *)currentloc->node_access;
-  mixfs_dinode_t *dir_node = MIXFS_GET_DINODE_PTR(node);
+  mixfs_inode_head_t *dir_node_head =
+      (mixfs_inode_head_t *)currentloc->node_access;
+  mixfs_dinode_t *dir_node = MIXFS_GET_DINODE_PTR(dir_node_head);
 
-  printf(MIXFS_EVAL_LOG "  - 在目录节点中: %p\n", (void *)node);
+  printf(MIXFS_EVAL_LOG "  - 在目录节点中: %p\n", (void *)dir_node_head);
 
   int eval_flags = rtems_filesystem_eval_path_get_flags(ctx);
-  // 不使用原来系统的侵入式方案
-  // bool access_ok = rtems_filesystem_eval_path_check_access(
-  //     ctx, eval_flags, node->mode, node->std_uid, node->std_gid);
-  if (!check_flag(node, eval_flags)) {
+
+  if (!check_flag(dir_node_head, eval_flags)) {
     printf(MIXFS_EVAL_LOG "  - 权限检查失败 (check_flag)\n");
     printf(MIXFS_EVAL_LOG "  - 返回: GENERIC_NO_ENTRY\n");
     return RTEMS_FILESYSTEM_EVAL_PATH_GENERIC_NO_ENTRY;
   }
   printf(MIXFS_EVAL_LOG "  - 权限检查通过\n");
+
+  if (increase_reference(dir_node_head)) {
+    printf(MIXFS_EVAL_LOG " - 增加引用计数失败\n");
+  };
 
   void *looking_node = NULL;
   if (!FindEntryInDirNode(dir_node, &looking_node, token)) {
@@ -298,6 +301,7 @@ int MixfsStatvfs(const rtems_filesystem_location_info_t *loc,
   MixFsInfo *mix_fs_info = loc->mt_entry->fs_info;
 
   // TODO(): 填充 statvfs 的内容
+  return 0;
 }
 
 // ****************************** Public API ******************************

@@ -26,9 +26,10 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
   }
 
   ret = nvm_allocator_create(
-      (void*)nvm_base_ptr +
-          mix_fs_info->super_block->inode_section_offset,  // TODO(): 指针强转
-      kNvmLength - mix_fs_info->super_block->inode_section_offset);
+      (void*)nvm_base_ptr + mix_fs_info->super_block->inode_section_offset +
+          sizeof(mixfs_dinode_t),  // TODO(): 指针强转
+      kNvmLength - mix_fs_info->super_block->inode_section_offset +
+          sizeof(mixfs_dinode_t));
   if (ret != 0) {
     printf("fail to init NvmAllocator\n");
   }
@@ -39,8 +40,13 @@ int MinifsMountMe(rtems_filesystem_mount_table_entry_t* mt_entry,
   rtems_filesystem_location_info_t* rootloc = &mt_entry->mt_fs_root->location;
   rootloc->mt_entry = mt_entry;
   rootloc->handlers = &mixfs_dir_handlers;
-  rootloc->node_access =
-      (char*)nvm_base_ptr + mix_fs_info->super_block->root_inode_offset;
+
+  void* root_node_ptr =
+      (void*)nvm_base_ptr + mix_fs_info->super_block->root_inode_offset;
+  if (increase_reference(root_node_ptr) != 0) {
+    return -EIO;
+  }
+  rootloc->node_access = root_node_ptr;
 
   printf("minifs file system mounted successfully.\n");
   return 0;

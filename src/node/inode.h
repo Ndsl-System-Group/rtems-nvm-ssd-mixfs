@@ -247,6 +247,7 @@ mixfs_ino find_entry(mixfs_dinode_t* dir_node, const char* name,
 int mixfs_fchomd(void* node, uint16_t mode);
 int mixfs_chown(void* node, uint32_t owner, uint32_t group);
 int release_reference(void* node);
+int increase_reference(void* node);
 int mixfs_inode_free(mixfs_ino node_ino);
 bool mixfs_dir_empty(mixfs_dinode_t* dinode);
 

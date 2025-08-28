@@ -291,6 +291,25 @@ int release_reference(void* node) {
   return 0;
 }
 
+/**
+ * @brief 增加一个 inode 的内存引用计数。
+ *
+ * @param node 指向 inode 头部 (mixfs_inode_head_t) 的通用指针。
+ * @return 0 成功；非 0 失败，返回相应的errno。
+ *
+ */
+int increase_reference(void* node) {
+  if (!node) {
+    printf("release_reference: invalid dinode pointer\n");
+    return EINVAL;
+  }
+
+  mixfs_inode_head_t* node_head = (mixfs_inode_head_t*)node;
+
+  node_head->reference_count++;
+  return 0;
+}
+
 static int mixfs_create_dinode(mixfs_ino* d_ino, uint16_t mode) {
   mixfs_ino ino = AllocDirNode();
   if (ino == EMPTY_INO || ino == DELETED_INO) {
