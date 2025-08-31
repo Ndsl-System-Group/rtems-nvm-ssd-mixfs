@@ -108,6 +108,10 @@ MixFsInfo* InitMixFsInfo(void* nvm_base_ptr,
 
   MixfsLockInit(mix_fs_info);
 
+  rtems_chain_initialize_empty(mix_fs_info->buffers);
+  rtems_chain_initialize_empty(mix_fs_info->file_shares);
+  //mix_fs_info->lba_pbn_map = InitLbaPbnMap(TOTAL_TEST_BLOCKS);
+
   if (mix_fs_info->super_block->safety_info) {
     // TODO(): 从 SIT 构建 ssd_free_block_manager(扫描位图)
     // Sit* sit = OffsetToPTr(nvm_accessor,

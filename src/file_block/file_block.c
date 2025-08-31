@@ -220,16 +220,16 @@ int mixfs_file_block_map_grow (MixFsInfo*   fs,
 
         //uint32_t current_lbn = map->size.count;
         // 使用 inode 中的 block_count 作为当前的逻辑块号
-        uint32_t current_lbn = inode_head->block_count;
+        uint32_t current_lba = inode_head->block_count;
 
         // 2. 将新的SSD块号存入inode映射表
-        if (current_lbn < FIRST_FINODE_TABLE_SIZE) {
+        if (current_lba < FIRST_FINODE_TABLE_SIZE) {
             // 情况 A: 映射信息存储在主finode节点中
-            finode_head->data.mapping_table[current_lbn] = (mixfs_file_block_no)allocated_ssd_block;
+            finode_head->data.mapping_table[current_lba] = (mixfs_file_block_no)allocated_ssd_block;
         } else {
             // 情况 B: 映射信息存储在finode_b扩展节点中
-            uint32_t remaining_lbn = current_lbn - FIRST_FINODE_TABLE_SIZE;
-            uint32_t table_idx = remaining_lbn % FINODE_TABLE_SIZE;
+            uint32_t remaining_lba = current_lba - FIRST_FINODE_TABLE_SIZE;
+            uint32_t table_idx = remaining_lba % FINODE_TABLE_SIZE;
 
             // 如果当前扩展节点的映射表已满 (table_idx为0表示需要新的扩展节点)
             if (table_idx == 0) {
@@ -237,6 +237,8 @@ int mixfs_file_block_map_grow (MixFsInfo*   fs,
                 if (new_b_node == NULL) {
                     // nvm内存分配失败，必须释放刚刚分配的SSD块以防泄漏
                     FreeSsdBlock(fs->ssd_free_block_manager, allocated_ssd_block, 1);
+                    // nvm 内存分配失败，必须释放刚刚分配的 LBA (及其关联的 PBN) //TODO
+                    // LbaPbnMap_DeallocateLba(fs, new_lba);
                     return ENOMEM;
                 }
                 new_b_node->next = NULL;
@@ -254,6 +256,7 @@ int mixfs_file_block_map_grow (MixFsInfo*   fs,
             
             if (tail_b_node == NULL) {
                 // 逻辑错误：如果需要扩展节点，此时尾节点不应为空
+                // LbaPbnMap_DeallocateLba(fs, new_lba);
                 FreeSsdBlock(fs->ssd_free_block_manager, allocated_ssd_block, 1);
                 return EIO; // 返回一个IO错误表示内部状态不一致
             }
