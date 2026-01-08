@@ -1,9 +1,9 @@
 .waf3-*/
 build/
-rtems_waf/
+# rtems_waf/
 .gitmodules/
 .lock-waf*
-waf
+# waf
 note/
 .vscode/
 .clang-format
